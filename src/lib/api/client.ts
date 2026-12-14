@@ -1,0 +1,150 @@
+/**
+ * Minimal typed fetch wrapper for nhanhVN-fe.
+ * Used by auth and all future features. No external HTTP library.
+ * EP-004..EP-006, foundation-api.md v2.
+ */
+
+export interface ApiClientConfig {
+  /** Base URL for all requests. Defaults to NEXT_PUBLIC_API_URL or empty string. */
+  baseUrl?: string;
+  /**
+   * Returns auth headers when a token is available.
+   * Called for every request except those with skipUnauthorizedHandler=true.
+   */
+  getAuthHeaders?: () => Record<string, string>;
+  /**
+   * Called when any authenticated request returns 401.
+   * Should clear the auth store and redirect to /login.
+   * NOT called for login requests (they set skipUnauthorizedHandler=true).
+   */
+  onUnauthorized?: () => void;
+}
+
+/** Typed error thrown by the API client for non-2xx responses. */
+export class ApiError extends Error {
+  public readonly status: number;
+  public readonly problem: {
+    type: string;
+    title: string;
+    status: number;
+    traceId: string;
+    detail?: string;
+    instance?: string;
+    errors?: Record<string, string[]>;
+  };
+
+  constructor(
+    message: string,
+    status: number,
+    problem: ApiError["problem"],
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.problem = problem;
+  }
+}
+
+export function createApiClient(config: ApiClientConfig = {}) {
+  const baseUrl =
+    config.baseUrl ??
+    (typeof process !== "undefined" ? process.env.NEXT_PUBLIC_API_URL ?? "" : "");
+
+  /**
+   * Make a typed HTTP request.
+   * @param skipUnauthorizedHandler When true, a 401 is NOT forwarded to onUnauthorized.
+   *   Use this for login (EP-004) so the caller can handle 401 inline.
+   */
+  async function request<T>(
+    path: string,
+    options: RequestInit & { skipUnauthorizedHandler?: boolean } = {},
+  ): Promise<T> {
+    const { skipUnauthorizedHandler = false, ...fetchOptions } = options;
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    // Merge caller-supplied headers
+    if (fetchOptions.headers) {
+      const supplied = fetchOptions.headers as Record<string, string>;
+      Object.assign(headers, supplied);
+    }
+
+    // Attach auth headers for authenticated endpoints
+    if (!skipUnauthorizedHandler && config.getAuthHeaders) {
+      Object.assign(headers, config.getAuthHeaders());
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, {
+        ...fetchOptions,
+        headers,
+      });
+    } catch {
+      // Network failure (offline, DNS, CORS, etc.)
+      const err = new ApiError(
+        "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.",
+        0,
+        { type: "network-error", title: "Network error", status: 0, traceId: "" },
+      );
+      throw err;
+    }
+
+    // 401 on authenticated endpoint → trigger onUnauthorized
+    if (res.status === 401 && !skipUnauthorizedHandler) {
+      config.onUnauthorized?.();
+      let problem: ApiError["problem"] = {
+        type: "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+        title: "Unauthorized",
+        status: 401,
+        traceId: "",
+      };
+      try {
+        const body = (await res.json()) as ApiError["problem"];
+        problem = body;
+      } catch {
+        // Ignore parse errors
+      }
+      throw new ApiError("Unauthorized", 401, problem);
+    }
+
+    // 204 No Content
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    // Parse body
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw new ApiError(
+        `Unexpected response from server (status ${res.status})`,
+        res.status,
+        {
+          type: "",
+          title: "Unexpected response",
+          status: res.status,
+          traceId: "",
+        },
+      );
+    }
+
+    if (!res.ok) {
+      const problem = body as ApiError["problem"];
+      throw new ApiError(
+        problem.title ?? "Request failed",
+        res.status,
+        problem,
+      );
+    }
+
+    return body as T;
+  }
+
+  return { request };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
