@@ -22,7 +22,7 @@ const loginSchema = z.object({
     .string()
     .min(1, "Tên đăng nhập là bắt buộc.")
     .max(100, "Tên đăng nhập không được quá 100 ký tự."),
-  password: z.string().min(1, "Mật khẩu là bắt buộc."),
+  password: z.string().min(1, "Mật khẩu là bắt buộc.").max(128, "Mật khẩu không được quá 128 ký tự."),
 });
 
 type LoginFields = z.infer<typeof loginSchema>;
@@ -216,6 +216,7 @@ export function LoginForm() {
               type="password"
               autoComplete="current-password"
               required
+              maxLength={128}
               disabled={pending}
               aria-describedby={
                 fieldErrors.password
