@@ -3,8 +3,8 @@
  * Copies nhanhVN-be/contracts/openapi.json → nhanhVN-fe/contract/openapi.json
  * and writes contract/contract.lock.json.
  *
- * ADR-004 §5: verbatim copy plus lock record { contractVersion, backendCommit,
- * sha256, syncedAtUtc }. Any existing frontend contract is overwritten — the
+ * ADR-004 §5: verbatim copy plus lock record { version, syncedAt,
+ * sha256, backendCommit }. Any existing frontend contract is overwritten — the
  * backend snapshot is the single source of truth.
  *
  * Run as: npm run contract:sync  (from nhanhVN-fe/)
@@ -100,9 +100,10 @@ try {
     "[contract:sync] Regenerated src/lib/api/schema.d.ts via openapi-typescript.",
   );
 } catch (e) {
-  console.warn(
-    "[contract:sync] WARNING: Could not regenerate schema.d.ts automatically.",
+  console.error(
+    "[contract:sync] ERROR: Could not regenerate schema.d.ts automatically.",
   );
-  console.warn("[contract:sync] Run manually: npm run contract:types");
-  if (e.stderr) console.warn("[contract:sync]", e.stderr.trim());
+  console.error("[contract:sync] Run manually: npm run contract:types");
+  if (e.stderr) console.error("[contract:sync]", e.stderr.trim());
+  process.exit(1);
 }
