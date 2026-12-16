@@ -1,9 +1,12 @@
 /**
- * Root layout — wraps every route in AuthProvider.
- * Minimal: full shell (SCR-001 navbar, sidebar) is T-022.
+ * Root layout — wraps every route in AuthProvider and MockProvider.
+ * AppShell (sidebar + topbar) is applied to all routes EXCEPT /login.
+ * T-096: added MockProvider (MSW) and conditional AppShell.
  */
 import type { Metadata } from "next";
 import { AuthProvider } from "@/features/auth/AuthProvider";
+import { MockProvider } from "@/lib/mock/MockProvider";
+import { ConditionalAppShell } from "@/components/layout/conditional-app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,7 +22,11 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <MockProvider>
+            <ConditionalAppShell>{children}</ConditionalAppShell>
+          </MockProvider>
+        </AuthProvider>
       </body>
     </html>
   );
