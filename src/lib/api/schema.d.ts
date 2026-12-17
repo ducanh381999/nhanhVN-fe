@@ -52,6 +52,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProductById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBrands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/depots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/inventory-kpis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDashboardInventoryKpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomers"];
+        put?: never;
+        post: operations["CreateCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerById"];
+        put: operations["UpdateCustomer"];
+        post?: never;
+        delete: operations["DeleteCustomer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCustomerGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -73,10 +233,167 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CategoryItemDto: {
+            id: string;
+            code: null | string;
+            name: string;
+            parentId: null | string;
+        };
+        CategoryListResponse: {
+            items: components["schemas"]["CategoryItemDto"][];
+        };
         CurrentUser: {
             id: string;
             username: string;
             role: string;
+        };
+        CustomerCreateRequest: {
+            code?: null | string;
+            type?: null | string;
+            name?: null | string;
+            groupId?: null | string;
+            phone?: null | string;
+            email?: null | string;
+            dateOfBirth?: null | string;
+            gender?: null | string;
+            cardCode?: null | string;
+            province3?: null | string;
+            district3?: null | string;
+            ward3?: null | string;
+            province2?: null | string;
+            ward2?: null | string;
+            address?: null | string;
+            facebook?: null | string;
+            referrerId?: null | string;
+            salespersonId?: null | string;
+            companyName?: null | string;
+            taxCode?: null | string;
+            companyAddress?: null | string;
+            idCard?: null | string;
+            note?: null | string;
+            tags?: null | string[];
+        };
+        CustomerDetailDto: {
+            id: string;
+            code: string;
+            name: string;
+            phone: null | string;
+            type: string;
+            level: null | string;
+            groupId: null | string;
+            groupName: null | string;
+            cardCode: null | string;
+            email: null | string;
+            dateOfBirth: null | string;
+            gender: null | string;
+            province3: null | string;
+            district3: null | string;
+            ward3: null | string;
+            province2: null | string;
+            ward2: null | string;
+            address: null | string;
+            facebook: null | string;
+            referrerId: null | string;
+            referrerCode: null | string;
+            referrerName: null | string;
+            salespersonId: null | string;
+            salespersonName: null | string;
+            companyName: null | string;
+            taxCode: null | string;
+            companyAddress: null | string;
+            idCard: null | string;
+            note: null | string;
+            tags: string[];
+            stats: components["schemas"]["CustomerStatsDto"];
+            createdAt: string;
+            updatedAt: string;
+        };
+        CustomerGroupItemDto: {
+            id: string;
+            name: string;
+            sourceNote: null | string;
+        };
+        CustomerGroupsResponse: {
+            items: components["schemas"]["CustomerGroupItemDto"][];
+        };
+        CustomerListItemDto: {
+            id: string;
+            code: string;
+            name: string;
+            phone: null | string;
+            type: string;
+            level: null | string;
+            groupId: null | string;
+            groupName: null | string;
+            cardCode: null | string;
+            /** Format: int64 */
+            totalAmount: null | number | string;
+            /** Format: int32 */
+            points: null | number | string;
+            /** Format: int32 */
+            purchaseCount: null | number | string;
+            /** Format: int32 */
+            totalQuantity: null | number | string;
+            /** Format: int32 */
+            purchaseCycleDays: null | number | string;
+            createdAt: string;
+        };
+        CustomerListPage: {
+            items: components["schemas"]["CustomerListItemDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+        };
+        CustomerStatsDto: {
+            /** Format: int32 */
+            invoiceCount: null | number | string;
+            /** Format: int32 */
+            points: null | number | string;
+            /** Format: int32 */
+            purchaseDays: null | number | string;
+            /** Format: int64 */
+            totalAmount: null | number | string;
+            /** Format: int32 */
+            totalProducts: null | number | string;
+            firstPurchaseDate: null | string;
+            lastPurchaseDate: null | string;
+        };
+        CustomerUpdateRequest: {
+            type?: null | string;
+            name?: null | string;
+            groupId?: null | string;
+            phone?: null | string;
+            email?: null | string;
+            dateOfBirth?: null | string;
+            gender?: null | string;
+            cardCode?: null | string;
+            province3?: null | string;
+            district3?: null | string;
+            ward3?: null | string;
+            province2?: null | string;
+            ward2?: null | string;
+            address?: null | string;
+            facebook?: null | string;
+            referrerId?: null | string;
+            salespersonId?: null | string;
+            companyName?: null | string;
+            taxCode?: null | string;
+            companyAddress?: null | string;
+            idCard?: null | string;
+            note?: null | string;
+            tags?: null | string[];
+        };
+        DepotItemDto: {
+            id: string;
+            code: string;
+            name: string;
+            type: string;
+        };
+        DepotListResponse: {
+            items: components["schemas"]["DepotItemDto"][];
         };
         HealthCheckEntryResponse: {
             name?: string;
@@ -98,6 +415,16 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        InventoryKpisResponse: {
+            depotId: null | string;
+            /** Format: int64 */
+            totalQtyOnHand: number | string;
+            /** Format: int64 */
+            totalCostValue: number | string;
+            /** Format: int64 */
+            totalSellValue: number | string;
+            asOf: string;
+        };
         LoginRequest: {
             username: string;
             password: string;
@@ -114,6 +441,137 @@ export interface components {
             detail?: string;
             instance?: string;
             traceId?: string;
+        };
+        ProductDetailResponse: {
+            id: string;
+            code: string;
+            barcode: null | string;
+            name: string;
+            imageUrl: null | string;
+            unit: string;
+            /** Format: int64 */
+            costPrice: number | string;
+            /** Format: int64 */
+            sellPrice: number | string;
+            isActive: boolean;
+            productType: string;
+            categoryId: null | string;
+            categoryName: null | string;
+            brandId: null | string;
+            brandName: null | string;
+            supplierId: null | string;
+            supplierName: null | string;
+            parentId: null | string;
+            /** Format: double */
+            weight: null | number | string;
+            apiId: null | string;
+            tags: string[];
+            attributes: {
+                [key: string]: string;
+            };
+            totals: components["schemas"]["StockQuantitiesDto"];
+            stockByDepot: components["schemas"]["StockByDepotDto"][];
+            variants: components["schemas"]["VariantSummaryDto"][];
+            createdAt: string;
+            updatedAt: string;
+        };
+        ProductListItemDto: {
+            id: string;
+            code: string;
+            barcode: null | string;
+            name: string;
+            imageUrl: null | string;
+            unit: string;
+            /** Format: int64 */
+            costPrice: number | string;
+            /** Format: int64 */
+            sellPrice: number | string;
+            isActive: boolean;
+            productType: string;
+            categoryId: null | string;
+            brandId: null | string;
+            brandName: null | string;
+            supplierId: null | string;
+            parentId: null | string;
+            /** Format: int32 */
+            qtyOnHand: number | string;
+            /** Format: int32 */
+            qtyDefective: number | string;
+            /** Format: int32 */
+            qtyInTransit: number | string;
+            /** Format: int32 */
+            qtyReserved: number | string;
+            /** Format: int32 */
+            qtyAvailable: number | string;
+            /** Format: int32 */
+            qtySoldUnconfirmed: number | string;
+            /** Format: int32 */
+            qtyConfirmed: number | string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        ProductListResponse: {
+            items: components["schemas"]["ProductListItemDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            depotId: null | string;
+        };
+        ReferenceItemDto: {
+            id: string;
+            code: null | string;
+            name: string;
+        };
+        ReferenceListResponse: {
+            items: components["schemas"]["ReferenceItemDto"][];
+        };
+        StockByDepotDto: {
+            depotId: string;
+            depotName: string;
+            /** Format: int32 */
+            qtyOnHand: number | string;
+            /** Format: int32 */
+            qtyDefective: number | string;
+            /** Format: int32 */
+            qtyInTransit: number | string;
+            /** Format: int32 */
+            qtyReserved: number | string;
+            /** Format: int32 */
+            qtyAvailable: number | string;
+            /** Format: int32 */
+            qtySoldUnconfirmed: number | string;
+            /** Format: int32 */
+            qtyConfirmed: number | string;
+            updatedAt: string;
+        };
+        StockQuantitiesDto: {
+            /** Format: int32 */
+            qtyOnHand: number | string;
+            /** Format: int32 */
+            qtyDefective: number | string;
+            /** Format: int32 */
+            qtyInTransit: number | string;
+            /** Format: int32 */
+            qtyReserved: number | string;
+            /** Format: int32 */
+            qtyAvailable: number | string;
+            /** Format: int32 */
+            qtySoldUnconfirmed: number | string;
+            /** Format: int32 */
+            qtyConfirmed: number | string;
+        };
+        VariantSummaryDto: {
+            id: string;
+            code: string;
+            name: string;
+            /** Format: int64 */
+            sellPrice: number | string;
+            isActive: boolean;
+            /** Format: int32 */
+            qtyAvailable: number | string;
         };
     };
     responses: never;
@@ -227,6 +685,651 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProducts: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: "code" | "-code" | "name" | "-name" | "costPrice" | "-costPrice" | "sellPrice" | "-sellPrice" | "qtyAvailable" | "-qtyAvailable" | "createdAt" | "-createdAt";
+                q?: string;
+                id?: string;
+                depotId?: string;
+                categoryId?: string;
+                brandId?: string;
+                supplierId?: string;
+                productType?: "standard" | "serial" | "combo" | "service";
+                isActive?: boolean;
+                parentChildMode?: "all" | "parent" | "child";
+                parentId?: string;
+                apiId?: string;
+                tag?: string;
+                qtyFrom?: number;
+                qtyTo?: number;
+                inventoryStatus?: "inStock" | "outOfStock";
+                priceField?: "sellPrice" | "costPrice";
+                priceFrom?: number;
+                priceTo?: number;
+                createdFrom?: string;
+                createdTo?: string;
+                weightFrom?: number;
+                weightTo?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProductById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBrands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepotListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDashboardInventoryKpis: {
+        parameters: {
+            query?: {
+                depotId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryKpisResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCustomers: {
+        parameters: {
+            query?: {
+                page?: string;
+                pageSize?: string;
+                sort?: string;
+                q?: string;
+                phone?: string;
+                cardCode?: string;
+                type?: string;
+                groupId?: string;
+                level?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerListPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCustomerById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCustomerGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroupsResponse"];
                 };
             };
             /** @description Unauthorized */

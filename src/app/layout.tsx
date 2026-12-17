@@ -1,6 +1,6 @@
 /**
  * Root layout — wraps every route in AuthProvider and MockProvider.
- * AppShell (sidebar + topbar) is applied to all routes EXCEPT /login.
+ * AppShell (sidebar) is applied to all routes EXCEPT /login.
  * T-096: added MockProvider (MSW) and conditional AppShell.
  */
 import type { Metadata } from "next";

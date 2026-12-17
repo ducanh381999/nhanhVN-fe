@@ -1,29 +1,46 @@
 "use client";
 
 /**
- * TopBar — the horizontal header bar inside AppShell.
- * Shows: page title (left) | StoreSelector (centre-right) | Avatar + username (right).
+ * TopBar — the horizontal header bar rendered by (protected)/layout.tsx inside
+ * DepotFilterProvider.
+ * Shows: StoreSelector (left-centre) | Avatar + username + logout (right).
  *
- * Extends SiteHeader behaviour: uses useCurrentUser for the user display.
- * Decision OQ-FE-096-1: SiteHeader.tsx exists at src/components/SiteHeader.tsx
- * but covers a minimal auth-only purpose (title + user + logout).  TopBar is the
- * new full-featured shell header; both coexist and can be consolidated later.
+ * Uses useDepotFilter() for the store selector. Always called inside
+ * DepotFilterProvider (layout.tsx ensures this); throws if not.
+ *
+ * Uses useCurrentUser() for the user display block (same rules as SiteHeader).
  */
-import React, { useState } from "react";
+import React from "react";
 import { useCurrentUser } from "@/features/auth/useCurrentUser";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { Avatar } from "@/components/ui/avatar";
 import { StoreSelector } from "./store-selector";
+import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
+import { Tooltip } from "@/components/ui/tooltip";
 
 export interface TopBarProps {
-  title?: string;
-  children?: React.ReactNode;
   className?: string;
 }
 
-export function TopBar({ title, children, className = "" }: TopBarProps) {
-  const { user, loading } = useCurrentUser();
-  const [store, setStore] = useState("all");
+export function TopBar({ className = "" }: TopBarProps) {
+  const { user, loading: userLoading } = useCurrentUser();
+  const { depotId, setDepotId, depots, status: depotStatus } =
+    useDepotFilter();
+
+  // Build selector options: "Tất cả cửa hàng" + each depot
+  const selectorOptions = [
+    { value: "", label: "Tất cả cửa hàng" },
+    ...depots.map((d) => ({ value: d.id, label: d.name })),
+  ];
+
+  // Convert null ↔ "" (the "all stores" sentinel value)
+  const selectorValue = depotId ?? "";
+
+  function handleStoreChange(v: string) {
+    setDepotId(v === "" ? null : v);
+  }
+
+  const hasDepotError = depotStatus === "error";
 
   return (
     <header
@@ -34,27 +51,36 @@ export function TopBar({ title, children, className = "" }: TopBarProps) {
         .filter(Boolean)
         .join(" ")}
     >
-      {/* Left: page title */}
+      {/* Left: store selector */}
       <div className="flex items-center gap-2 min-w-0">
-        {title && (
-          <h1 className="truncate text-sm font-semibold text-gray-900">
-            {title}
-          </h1>
+        {hasDepotError ? (
+          <Tooltip content="Không tải được danh sách cửa hàng">
+            <StoreSelector
+              value={selectorValue}
+              options={selectorOptions}
+              onChange={handleStoreChange}
+              disabled={false}
+            />
+          </Tooltip>
+        ) : (
+          <StoreSelector
+            value={selectorValue}
+            options={selectorOptions}
+            onChange={handleStoreChange}
+            disabled={depotStatus === "loading"}
+          />
         )}
-        {children}
       </div>
 
-      {/* Right: store selector + user */}
+      {/* Right: user info */}
       <div className="flex shrink-0 items-center gap-3">
-        <StoreSelector value={store} onChange={setStore} />
-
-        {loading ? (
+        {userLoading ? (
           <span
             role="status"
             aria-label="Đang tải người dùng"
             className="text-sm text-gray-400"
           >
-            ...
+            …
           </span>
         ) : user ? (
           <div className="flex items-center gap-2">
@@ -65,7 +91,10 @@ export function TopBar({ title, children, className = "" }: TopBarProps) {
             <LogoutButton />
           </div>
         ) : (
-          <LogoutButton />
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-400">–</span>
+            <LogoutButton />
+          </div>
         )}
       </div>
     </header>
