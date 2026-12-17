@@ -6,11 +6,13 @@
  * F-44: Badge uses sr-only span pattern
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { server } from "../test-utils/msw";
 import { renderWithProviders } from "../test-utils/render";
 import { DashboardScreen } from "@/features/dashboard/DashboardScreen";
 import { BalancesCard } from "@/features/dashboard/BalancesCard";
+import { OrderStatusCard } from "@/features/dashboard/OrderStatusCard";
 import type { DashboardSummary } from "@/features/dashboard/order-domain-types";
 
 // Typed fixture (F-49: no `as any`) matching products-api.md fields exactly (F-41)
@@ -101,6 +103,28 @@ describe("BalancesCard (F-43)", () => {
     // BalancesCard always shows DashboardCard with state="unavailable"
     // which renders "Chưa có dữ liệu" per DashboardCard component
     expect(screen.getByText(/Chưa có dữ liệu/)).toBeInTheDocument();
+  });
+});
+
+describe("OrderStatusCard (BUG-010)", () => {
+  it("shows empty state when all statuses have count=0", async () => {
+    server.use(
+      http.get("*/api/v1/dashboard/order-status", () => {
+        return HttpResponse.json({
+          from: "2025-01-01",
+          to: "2025-01-07",
+          depotId: null,
+          statuses: [
+            { code: 54, name: "Mới", group: "processing", count: 0, share: 0 },
+            { code: 60, name: "Thành công", group: "completed", count: 0, share: 0 },
+          ],
+        });
+      })
+    );
+    renderWithProviders(<OrderStatusCard />);
+    await waitFor(() => {
+      expect(screen.getByText("Không có dữ liệu cho bộ lọc này")).toBeInTheDocument();
+    });
   });
 });
 

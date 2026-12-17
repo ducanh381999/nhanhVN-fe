@@ -5,6 +5,7 @@ export interface BadgeProps {
   dot?: boolean;
   size?: "sm" | "md";
   className?: string;
+  "aria-label"?: string;
   children: React.ReactNode;
 }
 
@@ -34,10 +35,12 @@ export function Badge({
   dot = false,
   size = "sm",
   className = "",
+  "aria-label": ariaLabel,
   children,
 }: BadgeProps) {
   return (
     <span
+      aria-label={ariaLabel}
       className={[
         "inline-flex items-center gap-1 rounded-full font-medium",
         variantClasses[variant],

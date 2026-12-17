@@ -242,10 +242,15 @@ export interface components {
         CategoryListResponse: {
             items: components["schemas"]["CategoryItemDto"][];
         };
+        CurrentUser: {
+            id: string;
+            username: string;
+            role: string;
+        };
         CustomerCreateRequest: {
             code?: null | string;
-            type: string;
-            name: string;
+            type?: null | string;
+            name?: null | string;
             groupId?: null | string;
             phone?: null | string;
             email?: null | string;
@@ -357,8 +362,8 @@ export interface components {
             lastPurchaseDate: null | string;
         };
         CustomerUpdateRequest: {
-            type: string;
-            name: string;
+            type?: null | string;
+            name?: null | string;
             groupId?: null | string;
             phone?: null | string;
             email?: null | string;
@@ -380,11 +385,6 @@ export interface components {
             idCard?: null | string;
             note?: null | string;
             tags?: null | string[];
-        };
-        CurrentUser: {
-            id: string;
-            username: string;
-            role: string;
         };
         DepotItemDto: {
             id: string;
@@ -1133,7 +1133,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Internal Server Error */
@@ -1253,7 +1253,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Internal Server Error */

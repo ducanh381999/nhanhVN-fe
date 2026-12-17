@@ -17,7 +17,7 @@ export function OrderStatusCard() {
   const { depotId } = useDepotFilter();
   const [preset, setPreset] = useState<PeriodPreset>("7d");
   const [status, setStatus] = useState<
-    "loading" | "unavailable" | "error" | "success"
+    "loading" | "unavailable" | "error" | "empty" | "success"
   >("loading");
   const [data, setData] = useState<OrderStatusBreakdown | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -35,7 +35,8 @@ export function OrderStatusCard() {
       .then((res) => {
         if (!cancelled) {
           setData(res);
-          setStatus("success");
+          const isEmpty = res.statuses.every((s) => s.count === 0);
+          setStatus(isEmpty ? "empty" : "success");
         }
       })
       .catch((err: unknown) => {

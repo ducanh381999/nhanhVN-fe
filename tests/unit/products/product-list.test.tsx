@@ -179,4 +179,21 @@ describe("ProductTable — success state with typed fixtures (F-49)", () => {
       expect(cell).not.toHaveAttribute("aria-label");
     });
   });
+
+  it("BUG-009: out-of-stock badge has aria-label forwarded to DOM span", () => {
+    renderWithProviders(
+      <ProductTable
+        status="success"
+        items={[PRODUCT_OUT_OF_STOCK]}
+        error={null}
+        onRetry={vi.fn()}
+      />
+    );
+    const rows = screen.getAllByRole("row");
+    const dataRow = rows.find((r) => within(r).queryByText(PRODUCT_OUT_OF_STOCK.code) !== null);
+    expect(dataRow).toBeTruthy();
+    // The Badge span must have aria-label="Hết hàng: 0" forwarded to the DOM
+    const badge = within(dataRow!).getByLabelText("Hết hàng: 0");
+    expect(badge).toBeInTheDocument();
+  });
 });
