@@ -2,23 +2,24 @@
 
 import React from "react";
 
+export interface StoreSelectorOption {
+  value: string;
+  label: string;
+}
+
 export interface StoreSelectorProps {
   value: string;
-  onChange: (value: string) => void;
+  options: StoreSelectorOption[];
+  onChange: (v: string) => void;
+  disabled?: boolean;
   className?: string;
 }
 
-/** Hardcoded POC store list — Q3 confirmed PO decision (three-entity). */
-const STORE_OPTIONS = [
-  { value: "all", label: "Tất cả cửa hàng" },
-  { value: "nhanhn", label: "nhanhVN" },
-  { value: "matbao", label: "Mắt Bão" },
-  { value: "tayson", label: "Tây Sơn" },
-] as const;
-
 export function StoreSelector({
   value,
+  options,
   onChange,
+  disabled = false,
   className = "",
 }: StoreSelectorProps) {
   return (
@@ -36,14 +37,16 @@ export function StoreSelector({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
         aria-label="Chọn cửa hàng"
         className={[
           "w-48 appearance-none rounded border border-gray-300 bg-white",
           "py-1.5 pl-2 pr-7 text-sm text-gray-700",
           "focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500",
+          "disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed",
         ].join(" ")}
       >
-        {STORE_OPTIONS.map((opt) => (
+        {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
