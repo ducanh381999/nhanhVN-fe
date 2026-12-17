@@ -1,55 +1,29 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { DashboardCard } from "./DashboardCard";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getInventoryKpis, type InventoryKpisResponse } from "./dashboard-api";
 import { formatVnd, formatQty, toNumber } from "@/lib/format/number";
 import { formatInstant } from "@/lib/format/date";
 
 export function InventoryCard() {
-  const client = useApiClient();
   const { depotId } = useDepotFilter();
-  const [status, setStatus] = useState<"loading" | "error" | "success">(
-    "loading",
+
+  const key = JSON.stringify({ endpoint: "inventory", depotId });
+  const { status, data, error, retry } = useApiResource<InventoryKpisResponse>(
+    (client) => getInventoryKpis(client, { depotId }),
+    key,
   );
-  const [data, setData] = useState<InventoryKpisResponse | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatus("loading");
-    setData(null);
-
-    getInventoryKpis(client, { depotId })
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setStatus("success");
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setErrorMsg(err instanceof Error ? err.message : "Lỗi");
-          setStatus("error");
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [client, depotId, retryCount]);
 
   return (
     <DashboardCard
       id="inventory"
       title="Tồn kho"
       state={status}
-      error={errorMsg}
-      onRetry={() => setRetryCount((n) => n + 1)}
+      error={status === "error" ? (error?.message ?? null) : null}
+      onRetry={retry}
     >
       {data && (
         <div>

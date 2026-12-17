@@ -2,13 +2,13 @@
 
 /**
  * DepotFilterProvider — provides the shared store/depot selection context.
- * Loads the depot list from EP-012 once on mount.
+ * Loads the depot list from EP-012 via useApiResource.
  * ADR-020: in-memory selection; reload resets to "Tất cả cửa hàng" (null).
  */
-import React, { createContext, useEffect, useState } from "react";
+import React, { createContext, useState } from "react";
 import type { DepotItem } from "./depots-api";
 import { listDepots } from "./depots-api";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 
 export interface DepotFilterContextValue {
   depotId: string | null;
@@ -25,35 +25,14 @@ export function DepotFilterProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const client = useApiClient();
   const [depotId, setDepotIdRaw] = useState<string | null>(null);
-  const [depots, setDepots] = useState<DepotItem[]>([]);
-  const [status, setStatus] = useState<"loading" | "success" | "error">(
-    "loading",
+
+  const { status, data } = useApiResource(
+    (client) => listDepots(client),
+    JSON.stringify("depots"),
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatus("loading");
-
-    listDepots(client)
-      .then((res) => {
-        if (cancelled) return;
-        setDepots(res.items);
-        setStatus("success");
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        // Log for debugging; don't crash — the selector falls back to "Tất cả"
-        console.warn("[DepotFilterProvider] Failed to load depots:", err instanceof Error ? err.message : err);
-        setStatus("error");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
+  const depots: DepotItem[] = data?.items ?? [];
 
   function setDepotId(id: string | null) {
     // If the loaded list is known and the id is not in it, reset to null

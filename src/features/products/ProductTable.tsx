@@ -139,7 +139,8 @@ function ProductRow({ item }: { item: ProductListItem }) {
       {/* Tồn */}
       <td className="px-3 py-2.5 text-right">
         {isOutOfStock ? (
-          <Badge variant="error" aria-label={`Hết hàng: ${qty}`}>
+          <Badge variant="error">
+            <span className="sr-only">Hết hàng: </span>
             {qty}
           </Badge>
         ) : (

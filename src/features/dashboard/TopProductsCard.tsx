@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { DashboardCard } from "./DashboardCard";
+import React, { useMemo, useState } from "react";
+import { DashboardCard, type DashboardCardState } from "./DashboardCard";
 import { Select } from "@/components/ui/select";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getTopProducts } from "./dashboard-api";
 import { PERIOD_PRESETS, presetRange, type PeriodPreset } from "./period";
 import { formatVnd, formatQty } from "@/lib/format/number";
 import type { TopProducts } from "./order-domain-types";
-import { ApiError } from "@/lib/api/client";
 
 const LIMIT_OPTIONS = [
   { value: "5", label: "5" },
@@ -18,53 +17,23 @@ const LIMIT_OPTIONS = [
 ];
 
 export function TopProductsCard() {
-  const client = useApiClient();
   const { depotId } = useDepotFilter();
   const [preset, setPreset] = useState<PeriodPreset>("7d");
   const [limit, setLimit] = useState(10);
-  const [status, setStatus] = useState<
-    "loading" | "unavailable" | "error" | "success"
-  >("loading");
-  const [data, setData] = useState<TopProducts | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
 
   const { from, to } = useMemo(() => presetRange(preset), [preset]);
 
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatus("loading");
-    setData(null);
+  const key = JSON.stringify({ endpoint: "top-products", from, to, depotId, limit });
+  const { status: fetchStatus, data, error, retry } = useApiResource<TopProducts>(
+    (client) => getTopProducts(client, { from, to, depotId, limit }),
+    key,
+  );
 
-    getTopProducts(client, { from, to, depotId, limit })
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setStatus("success");
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          if (err instanceof ApiError && err.status === 404) {
-            setStatus("unavailable");
-          } else {
-            setErrorMsg(err instanceof Error ? err.message : "Lỗi");
-            setStatus("error");
-          }
-        }
-      });
+  const isEmpty = fetchStatus === "success" && (data?.products.length === 0);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [client, from, to, depotId, limit, retryCount]);
-
-  const isEmpty = data?.products.length === 0;
-  const cardState = (() => {
-    if (status === "loading") return "loading";
-    if (status === "unavailable") return "unavailable";
-    if (status === "error") return "error";
+  const cardState: DashboardCardState = (() => {
+    if (fetchStatus === "loading") return "loading";
+    if (fetchStatus === "error") return error?.status === 404 ? "unavailable" : "error";
     if (isEmpty) return "empty";
     return "success";
   })();
@@ -74,8 +43,8 @@ export function TopProductsCard() {
       id="top-products"
       title="Sản phẩm bán chạy"
       state={cardState}
-      error={errorMsg}
-      onRetry={() => setRetryCount((n) => n + 1)}
+      error={fetchStatus === "error" ? (error?.message ?? null) : null}
+      onRetry={retry}
       controls={
         <>
           <Select

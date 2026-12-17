@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * TopBar — the horizontal header bar inside AppShell.
+ * TopBar — the horizontal header bar rendered by (protected)/layout.tsx inside
+ * DepotFilterProvider.
  * Shows: StoreSelector (left-centre) | Avatar + username + logout (right).
  *
- * Uses useDepotFilter() for the store selector. When rendered outside a
- * DepotFilterProvider (e.g. in AppShell for non-protected routes), useDepotFilter
- * returns a disabled default state and the selector is not shown.
+ * Uses useDepotFilter() for the store selector. Always called inside
+ * DepotFilterProvider (layout.tsx ensures this); throws if not.
  *
  * Uses useCurrentUser() for the user display block (same rules as SiteHeader).
  */
@@ -41,12 +41,10 @@ export function TopBar({ className = "" }: TopBarProps) {
   }
 
   const hasDepotError = depotStatus === "error";
-  // Only show depot selector when inside a DepotFilterProvider
-  // (depots list or loading state is available, not the "not in provider" error default)
-  const showDepotSelector = selectorOptions.length > 1 || depotStatus === "loading";
 
   return (
     <header
+      role="banner"
       className={[
         "flex h-14 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 gap-4",
         className,
@@ -56,7 +54,7 @@ export function TopBar({ className = "" }: TopBarProps) {
     >
       {/* Left: store selector */}
       <div className="flex items-center gap-2 min-w-0">
-        {hasDepotError && showDepotSelector ? (
+        {hasDepotError ? (
           <Tooltip content="Không tải được danh sách cửa hàng">
             <StoreSelector
               value={selectorValue}

@@ -1,67 +1,46 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { DashboardCard } from "./DashboardCard";
+import { DashboardCard, type DashboardCardState } from "./DashboardCard";
 import { Select } from "@/components/ui/select";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getOrderStatus } from "./dashboard-api";
 import { PERIOD_PRESETS, presetRange, type PeriodPreset } from "./period";
 import { formatPercent, formatQty } from "@/lib/format/number";
 import type { OrderStatusBreakdown } from "./order-domain-types";
-import { ApiError } from "@/lib/api/client";
 
 export function OrderStatusCard() {
-  const client = useApiClient();
   const { depotId } = useDepotFilter();
   const [preset, setPreset] = useState<PeriodPreset>("7d");
-  const [status, setStatus] = useState<
-    "loading" | "unavailable" | "error" | "empty" | "success"
-  >("loading");
-  const [data, setData] = useState<OrderStatusBreakdown | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
 
   const { from, to } = useMemo(() => presetRange(preset), [preset]);
 
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatus("loading");
-    setData(null);
+  const key = JSON.stringify({ endpoint: "order-status", from, to, depotId });
+  const { status: fetchStatus, data, error, retry } = useApiResource<OrderStatusBreakdown>(
+    (client) => getOrderStatus(client, { from, to, depotId }),
+    key,
+  );
 
-    getOrderStatus(client, { from, to, depotId })
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          const isEmpty = res.statuses.every((s) => s.count === 0);
-          setStatus(isEmpty ? "empty" : "success");
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          if (err instanceof ApiError && err.status === 404) {
-            setStatus("unavailable");
-          } else {
-            setErrorMsg(err instanceof Error ? err.message : "Lỗi");
-            setStatus("error");
-          }
-        }
-      });
+  const isEmpty =
+    fetchStatus === "success" &&
+    (data?.statuses.every((s) => s.count === 0) ?? false);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [client, from, to, depotId, retryCount]);
+  const cardState: DashboardCardState = (() => {
+    if (fetchStatus === "loading") return "loading";
+    if (fetchStatus === "error") return error?.status === 404 ? "unavailable" : "error";
+    if (isEmpty) return "empty";
+    return "success";
+  })();
 
   return (
     <DashboardCard
       id="order-status"
       title="Trạng thái đơn hàng"
-      state={status}
-      error={errorMsg}
-      onRetry={() => setRetryCount((n) => n + 1)}
+      state={cardState}
+      error={fetchStatus === "error" ? (error?.message ?? null) : null}
+      onRetry={retry}
       controls={
         <Select
           options={PERIOD_PRESETS.map((p) => ({

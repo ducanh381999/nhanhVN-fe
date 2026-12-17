@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { DashboardCard } from "./DashboardCard";
+import React, { useMemo, useState } from "react";
+import { DashboardCard, type DashboardCardState } from "./DashboardCard";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getSummary } from "./dashboard-api";
 import { PERIOD_PRESETS, presetRange, type PeriodPreset } from "./period";
@@ -15,61 +15,26 @@ import {
   formatQty,
 } from "@/lib/format/number";
 import type { DashboardSummary } from "./order-domain-types";
-import { ApiError } from "@/lib/api/client";
 
 export function SummaryCard() {
-  const client = useApiClient();
   const { depotId } = useDepotFilter();
   const [preset, setPreset] = useState<PeriodPreset>("7d");
-  const [status, setStatus] = useState<
-    "loading" | "unavailable" | "error" | "success"
-  >("loading");
-  const [data, setData] = useState<DashboardSummary | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
 
   const { from, to } = useMemo(() => presetRange(preset), [preset]);
 
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatus("loading");
-    setData(null);
-
-    getSummary(client, { from, to, depotId })
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setStatus("success");
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          if (err instanceof ApiError && err.status === 404) {
-            setStatus("unavailable");
-          } else {
-            setErrorMsg(
-              err instanceof Error ? err.message : "Lỗi không xác định",
-            );
-            setStatus("error");
-          }
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [client, from, to, depotId, retryCount]);
+  const key = JSON.stringify({ endpoint: "summary", from, to, depotId });
+  const { status: fetchStatus, data, error, retry } = useApiResource<DashboardSummary>(
+    (client) => getSummary(client, { from, to, depotId }),
+    key,
+  );
 
   const isEmpty =
-    data?.channels.every(
-      (c) => c.revenue === 0 && c.orderCount === 0,
-    ) ?? false;
+    fetchStatus === "success" &&
+    (data?.channels.every((c) => c.revenue === 0 && c.orderCount === 0) ?? false);
 
-  const cardState = (() => {
-    if (status === "loading") return "loading";
-    if (status === "unavailable") return "unavailable";
-    if (status === "error") return "error";
+  const cardState: DashboardCardState = (() => {
+    if (fetchStatus === "loading") return "loading";
+    if (fetchStatus === "error") return error?.status === 404 ? "unavailable" : "error";
     if (isEmpty) return "empty";
     return "success";
   })();
@@ -79,8 +44,8 @@ export function SummaryCard() {
       id="summary"
       title="Tổng quan"
       state={cardState}
-      error={errorMsg}
-      onRetry={() => setRetryCount((n) => n + 1)}
+      error={fetchStatus === "error" ? (error?.message ?? null) : null}
+      onRetry={retry}
       controls={
         <Select
           options={PERIOD_PRESETS.map((p) => ({

@@ -1,14 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { DashboardCard } from "./DashboardCard";
+import React, { useState } from "react";
+import { DashboardCard, type DashboardCardState } from "./DashboardCard";
 import { RevenueChart } from "./RevenueChart";
 import { Select } from "@/components/ui/select";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getRevenueChart } from "./dashboard-api";
 import type { RevenueChart as RevenueChartData } from "./order-domain-types";
-import { ApiError } from "@/lib/api/client";
 
 const DAYS_OPTIONS = [
   { value: "7", label: "7 ngày" },
@@ -17,52 +16,28 @@ const DAYS_OPTIONS = [
 ];
 
 export function RevenueChartCard() {
-  const client = useApiClient();
   const { depotId } = useDepotFilter();
   const [days, setDays] = useState(14);
-  const [status, setStatus] = useState<
-    "loading" | "unavailable" | "error" | "success"
-  >("loading");
-  const [data, setData] = useState<RevenueChartData | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatus("loading");
-    setData(null);
+  const key = JSON.stringify({ endpoint: "revenue-chart", days, depotId });
+  const { status: fetchStatus, data, error, retry } = useApiResource<RevenueChartData>(
+    (client) => getRevenueChart(client, { days, depotId }),
+    key,
+  );
 
-    getRevenueChart(client, { days, depotId })
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setStatus("success");
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          if (err instanceof ApiError && err.status === 404) {
-            setStatus("unavailable");
-          } else {
-            setErrorMsg(err instanceof Error ? err.message : "Lỗi");
-            setStatus("error");
-          }
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [client, days, depotId, retryCount]);
+  const cardState: DashboardCardState = (() => {
+    if (fetchStatus === "loading") return "loading";
+    if (fetchStatus === "error") return error?.status === 404 ? "unavailable" : "error";
+    return "success";
+  })();
 
   return (
     <DashboardCard
       id="revenue-chart"
       title="Doanh thu"
-      state={status}
-      error={errorMsg}
-      onRetry={() => setRetryCount((n) => n + 1)}
+      state={cardState}
+      error={fetchStatus === "error" ? (error?.message ?? null) : null}
+      onRetry={retry}
       controls={
         <Select
           options={DAYS_OPTIONS}

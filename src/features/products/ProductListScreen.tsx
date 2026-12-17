@@ -5,125 +5,72 @@
  * EP-007, EP-009, EP-010.
  * AC-SCR005-1..5, AC-US014-1..3.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Pagination } from "@/components/ui/pagination";
-import { useApiClient } from "@/lib/api/use-api-client";
+import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { listBrands, listCategories, listProducts } from "./products-api";
 import { ProductFilters } from "./ProductFilters";
 import { ProductTable } from "./ProductTable";
-import type { CategoryItem, ProductListPage, ReferenceItem } from "./types";
-import type { ApiError } from "@/lib/api/client";
+import type {
+  CategoryItem,
+  CategoryListResponse,
+  ProductListPage,
+  ProductListQuery,
+  ReferenceItem,
+  ReferenceListResponse,
+} from "./types";
 
 const PAGE_SIZE = 20;
 
 export function ProductListScreen() {
-  const client = useApiClient();
   const { depotId, depots } = useDepotFilter();
 
   // Filters
   const [q, setQ] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
-  const [page, setPage] = useState(1);
+  // Store page alongside the depotId it belongs to so depot changes reset to page 1
+  // without needing a useEffect or ref-during-render (F-46 accepted extra-request)
+  const [pageState, setPageState] = useState({ page: 1, forDepotId: depotId });
+  const page = pageState.forDepotId === depotId ? pageState.page : 1;
+  const setPage = (n: number) => setPageState({ page: n, forDepotId: depotId });
 
-  // Product list
-  const [productsStatus, setProductsStatus] = useState<
-    "loading" | "success" | "error"
-  >("loading");
-  const [productsData, setProductsData] = useState<ProductListPage | null>(
-    null,
-  );
-  const [productsError, setProductsError] = useState<ApiError | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-
-  // Reference lists
-  const [categoriesStatus, setCategoriesStatus] = useState<
-    "loading" | "success" | "error"
-  >("loading");
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-
-  const [brandsStatus, setBrandsStatus] = useState<
-    "loading" | "success" | "error"
-  >("loading");
-  const [brands, setBrands] = useState<ReferenceItem[]>([]);
-
-  // Fetch categories and brands once
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCategoriesStatus("loading");
-    listCategories(client)
-      .then((res) => {
-        if (!cancelled) {
-          setCategories(res.items);
-          setCategoriesStatus("success");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setCategoriesStatus("error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
-
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setBrandsStatus("loading");
-    listBrands(client)
-      .then((res) => {
-        if (!cancelled) {
-          setBrands(res.items);
-          setBrandsStatus("success");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setBrandsStatus("error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
-
-  // Fetch products when any filter changes
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProductsStatus("loading");
-    setProductsData(null);
-    setProductsError(null);
-
-    const query: Record<string, string | number | boolean | null | undefined> =
-      {
+  // Product list via useApiResource
+  const productsKey = JSON.stringify({ q, categoryId, brandId, depotId, page, pageSize: PAGE_SIZE });
+  const {
+    status: productsStatus,
+    data: productsData,
+    error: productsError,
+    retry: retryProducts,
+  } = useApiResource<ProductListPage>(
+    (client) =>
+      listProducts(client, {
         q: q || undefined,
         categoryId: categoryId || undefined,
         brandId: brandId || undefined,
         depotId: depotId ?? undefined,
         page,
         pageSize: PAGE_SIZE,
-      };
+      } as ProductListQuery),
+    productsKey,
+  );
 
-    listProducts(client, query as Parameters<typeof listProducts>[1])
-      .then((data) => {
-        if (!cancelled) {
-          setProductsData(data);
-          setProductsStatus("success");
-        }
-      })
-      .catch((err: ApiError) => {
-        if (!cancelled) {
-          setProductsError(err);
-          setProductsStatus("error");
-        }
-      });
+  // Reference lists via useApiResource (stable keys — no params)
+  const { status: categoriesStatus, data: categoriesData } =
+    useApiResource<CategoryListResponse>(
+      (client) => listCategories(client),
+      JSON.stringify("categories"),
+    );
+  const categories: CategoryItem[] = categoriesData?.items ?? [];
 
-    return () => {
-      cancelled = true;
-    };
-  }, [client, q, categoryId, brandId, depotId, page, retryCount]);
+  const { status: brandsStatus, data: brandsData } =
+    useApiResource<ReferenceListResponse>(
+      (client) => listBrands(client),
+      JSON.stringify("brands"),
+    );
+  const brands: ReferenceItem[] = brandsData?.items ?? [];
 
   function handleSearch(newQ: string) {
     setQ(newQ);
@@ -139,12 +86,6 @@ export function ProductListScreen() {
     setBrandId(id);
     setPage(1);
   }
-
-  // Reset page when depot changes
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPage(1);
-  }, [depotId]);
 
   // Scope line: show which depot the stock figures correspond to
   const scopeDepotName = useMemo(() => {
@@ -176,7 +117,7 @@ export function ProductListScreen() {
         status={productsStatus}
         items={productsData?.items ?? []}
         error={productsError}
-        onRetry={() => setRetryCount((n) => n + 1)}
+        onRetry={retryProducts}
       />
 
       {productsStatus === "success" && productsData && (
