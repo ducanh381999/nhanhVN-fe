@@ -18,7 +18,7 @@ export const server = setupServer(...handlers);
 export function setupMswLifecycle(): void {
   beforeAll(() => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
-    server.listen();
+    server.listen({ onUnhandledFrame: "error" });
   });
 
   afterEach(() => {

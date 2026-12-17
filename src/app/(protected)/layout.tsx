@@ -2,11 +2,10 @@
  * Protected group layout — provides AuthGuard + DepotFilterProvider for all
  * routes under (protected)/.
  *
- * Note: TopBar is rendered here (inside DepotFilterProvider) so the store
- * selector can read and write the depot filter context.  AppShell also renders
- * a TopBar (outside the provider) which shows only the user block when no
- * DepotFilterProvider is in scope; this is an architectural limitation that
- * requires modifying app-shell.tsx in a future task (see T-169 report).
+ * TopBar is rendered here (inside DepotFilterProvider) so the store selector
+ * can read and write the depot filter context.  <main> wraps only the page
+ * children so that the landmark tree is correct: one <header> (banner) above
+ * one <main>, neither nested inside the other.
  */
 import React from "react";
 import { AuthGuard } from "@/features/auth/AuthGuard";
@@ -22,7 +21,7 @@ export default function ProtectedLayout({
     <AuthGuard>
       <DepotFilterProvider>
         <TopBar />
-        {children}
+        <main className="flex-1 overflow-auto">{children}</main>
       </DepotFilterProvider>
     </AuthGuard>
   );

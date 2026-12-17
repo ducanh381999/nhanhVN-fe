@@ -7,9 +7,9 @@ export interface AppShellProps {
 
 /**
  * AppShell — the full-page layout shell for authenticated screens.
- * Renders: fixed left Sidebar (w-64) + main content area (flex-1 overflow-auto).
- * TopBar is rendered by (protected)/layout.tsx inside DepotFilterProvider so the
- * store selector can read and write the depot filter context.
+ * Renders: fixed left Sidebar (w-64) + a flex column that holds children.
+ * (protected)/layout.tsx renders TopBar + <main> as children inside
+ * DepotFilterProvider, so <main> lives at the right level of the landmark tree.
  *
  * Layout: flex-row h-screen overflow-hidden (no global scroll; regions scroll independently).
  */
@@ -19,10 +19,8 @@ export function AppShell({ children }: AppShellProps) {
       {/* Fixed left sidebar */}
       <Sidebar />
 
-      {/* Main column: scrollable content */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <main className="flex-1 overflow-auto">{children}</main>
-      </div>
+      {/* Right column: TopBar + main are provided by (protected)/layout.tsx */}
+      <div className="flex flex-1 flex-col overflow-hidden">{children}</div>
     </div>
   );
 }

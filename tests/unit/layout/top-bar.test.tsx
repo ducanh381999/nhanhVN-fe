@@ -5,7 +5,7 @@
  * Lifecycle (server.listen / resetHandlers / server.close) is handled by
  * tests/unit/test-utils/msw.ts via its beforeAll/afterEach/afterAll hooks.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { server, setupMswLifecycle } from "../test-utils/msw";
@@ -15,6 +15,17 @@ setupMswLifecycle();
 import { TopBar } from "@/components/layout/top-bar";
 
 describe("TopBar", () => {
+  // Provide EP-006 wildcard handler so every test that renders TopBar does not
+  // trigger an unhandled-request error (base authHandlers uses a relative path
+  // that does not match http://api.test/... in strict MSW mode).
+  beforeEach(() => {
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({ id: "u1", username: "admin", role: "admin" }),
+      ),
+    );
+  });
+
   it("renders the store selector", () => {
     renderWithProviders(<TopBar />);
     expect(screen.getByRole("combobox")).toBeInTheDocument();

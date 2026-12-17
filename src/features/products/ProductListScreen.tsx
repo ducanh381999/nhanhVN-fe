@@ -31,11 +31,13 @@ export function ProductListScreen() {
   const [q, setQ] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
-  // Store page alongside the depotId it belongs to so depot changes reset to page 1
-  // without needing a useEffect or ref-during-render (F-46 accepted extra-request)
-  const [pageState, setPageState] = useState({ page: 1, forDepotId: depotId });
-  const page = pageState.forDepotId === depotId ? pageState.page : 1;
-  const setPage = (n: number) => setPageState({ page: n, forDepotId: depotId });
+  // Page state — reset to 1 on depot change via previous-value pattern (no useEffect).
+  const [page, setPage] = useState(1);
+  const [prevDepotId, setPrevDepotId] = useState(depotId);
+  if (depotId !== prevDepotId) {
+    setPrevDepotId(depotId);
+    setPage(1);
+  }
 
   // Product list via useApiResource
   const productsKey = JSON.stringify({ q, categoryId, brandId, depotId, page, pageSize: PAGE_SIZE });

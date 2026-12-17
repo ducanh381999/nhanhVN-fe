@@ -236,6 +236,34 @@ describe("ProductTable — success state with typed fixtures (F-49)", () => {
     expect(srLabel).not.toBeNull();
     expect(srLabel).toHaveTextContent(/Hết hàng/);
   });
+
+  it("discriminating test: negative qtyAvailable shows 'Hết hàng' sr-only and the negative value — uses within(row) (F-125)", () => {
+    const PRODUCT_NEG_STOCK = makeProduct({ id: "prod-005", code: "SKU-005", name: "Hàng âm kho", qtyAvailable: -3, isActive: true });
+
+    renderWithProviders(
+      <ProductTable
+        status="success"
+        items={[PRODUCT_NEG_STOCK, PRODUCT_NORMAL]}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    const rows = screen.getAllByRole("row");
+
+    // Negative-stock row: has sr-only "Hết hàng" and shows "-3"
+    const negRow = rows.find((r) => within(r).queryByText(PRODUCT_NEG_STOCK.code) !== null);
+    expect(negRow).toBeTruthy();
+    const negSrLabel = negRow!.querySelector(".sr-only");
+    expect(negSrLabel).not.toBeNull();
+    expect(negSrLabel).toHaveTextContent(/Hết hàng/);
+    expect(within(negRow!).getByText("-3")).toBeInTheDocument();
+
+    // In-stock row (qtyAvailable: 10) has NO "Hết hàng" sr-only label
+    const normalRow = rows.find((r) => within(r).queryByText(PRODUCT_NORMAL.code) !== null);
+    expect(normalRow).toBeTruthy();
+    expect(normalRow!.querySelector(".sr-only")).toBeNull();
+  });
 });
 
 // ─── ProductListScreen §H integration tests ───────────────────────────────
@@ -422,6 +450,64 @@ describe("ProductListScreen §H (AC-SCR005, AC-US014)", () => {
     await waitFor(() => {
       expect(requestCount).toBeGreaterThan(before);
     });
+  });
+
+  // Page reset: changing depot after page 2 → next request uses page=1 (F-123)
+  it("page reset: changing depot after page 2 resets to page=1 (F-123)", async () => {
+    const user = userEvent.setup();
+    const capturedUrls: string[] = [];
+
+    server.use(
+      http.get("*/api/v1/products", ({ request }) => {
+        capturedUrls.push(request.url);
+        return HttpResponse.json({
+          items: [],
+          page: parseInt(new URL(request.url).searchParams.get("page") ?? "1", 10),
+          pageSize: 20,
+          totalCount: 25, // 2 pages so "Sau" button is enabled
+          depotId: null,
+        });
+      }),
+    );
+
+    renderWithProviders(<ProductListWithSelector />);
+
+    // Wait for initial load (page 1)
+    await waitFor(() => expect(capturedUrls.length).toBeGreaterThanOrEqual(1));
+
+    // "Sau" button is enabled when totalCount > pageSize
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /trang sau/i })).not.toBeDisabled();
+    });
+    capturedUrls.length = 0;
+
+    // Go to page 2
+    await user.click(screen.getByRole("button", { name: /trang sau/i }));
+    await waitFor(() => {
+      expect(capturedUrls.some((url) => new URL(url).searchParams.get("page") === "2")).toBe(true);
+    });
+
+    // Wait for depots to load in the test selector
+    await waitFor(() => {
+      const sel = screen.getByLabelText("Test depot selector");
+      expect(
+        Array.from((sel as HTMLSelectElement).options).some((o) => o.value === DEPOT_TAY_SON),
+      ).toBe(true);
+    });
+
+    // Select Tây Sơn — depot changes so page should reset to 1
+    capturedUrls.length = 0;
+    await user.selectOptions(screen.getByLabelText("Test depot selector"), DEPOT_TAY_SON);
+    await waitFor(() => capturedUrls.length > 0);
+
+    // Select "Tất cả cửa hàng" (back to null) — another depot change → page stays 1
+    capturedUrls.length = 0;
+    await user.selectOptions(screen.getByLabelText("Test depot selector"), "");
+
+    // Last EP-007 request must use page=1
+    await waitFor(() => capturedUrls.length > 0);
+    const lastUrl = new URL(capturedUrls[capturedUrls.length - 1]);
+    expect(lastUrl.searchParams.get("page")).toBe("1");
   });
 
   // Category select sends categoryId

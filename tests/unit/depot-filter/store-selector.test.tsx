@@ -76,7 +76,7 @@ describe("DepotFilter §H (AC-SCR001-3)", () => {
   it("EP-012 options include 'Tất cả cửa hàng', 'Cầu Giấy', 'Tây Sơn' (AC-SCR001-3)", async () => {
     // Override auth handler to return correct format
     server.use(
-      http.get("/api/v1/users/me", () =>
+      http.get("*/api/v1/users/me", () =>
         HttpResponse.json({ id: "u1", username: "admin", role: "admin" }),
       ),
     );
@@ -97,7 +97,7 @@ describe("DepotFilter §H (AC-SCR001-3)", () => {
   it("selecting 'Tây Sơn' updates context depotId", async () => {
     const user = userEvent.setup();
     server.use(
-      http.get("/api/v1/users/me", () =>
+      http.get("*/api/v1/users/me", () =>
         HttpResponse.json({ id: "u1", username: "admin", role: "admin" }),
       ),
     );
@@ -131,7 +131,7 @@ describe("DepotFilter §H (AC-SCR001-3)", () => {
   it("EP-012 500 → only 'Tất cả cửa hàng' option, error hint shown, still enabled", async () => {
     server.use(
       http.get("*/api/v1/depots", () => new HttpResponse(null, { status: 500 })),
-      http.get("/api/v1/users/me", () =>
+      http.get("*/api/v1/users/me", () =>
         HttpResponse.json({ id: "u1", username: "admin", role: "admin" }),
       ),
     );
@@ -153,14 +153,13 @@ describe("DepotFilter §H (AC-SCR001-3)", () => {
     const select = screen.getByLabelText(/Chọn cửa hàng/i);
     // The Tooltip wrapper is the parent's parent of the select
     const tooltipWrapper = select.closest('[class*="relative"]');
-    if (tooltipWrapper) {
-      fireEvent.mouseEnter(tooltipWrapper);
-      await waitFor(() => {
-        expect(screen.getByRole("tooltip")).toHaveTextContent(
-          /Không tải được danh sách cửa hàng/,
-        );
-      });
-    }
+    expect(tooltipWrapper).not.toBeNull();
+    fireEvent.mouseEnter(tooltipWrapper!);
+    await waitFor(() => {
+      expect(screen.getByRole("tooltip")).toHaveTextContent(
+        /Không tải được danh sách cửa hàng/,
+      );
+    });
   });
 
   // Disabled while loading
@@ -168,7 +167,7 @@ describe("DepotFilter §H (AC-SCR001-3)", () => {
     // Never-resolving handler keeps status in "loading"
     server.use(
       http.get("*/api/v1/depots", () => new Promise<never>(() => {})),
-      http.get("/api/v1/users/me", () =>
+      http.get("*/api/v1/users/me", () =>
         HttpResponse.json({ id: "u1", username: "admin", role: "admin" }),
       ),
     );

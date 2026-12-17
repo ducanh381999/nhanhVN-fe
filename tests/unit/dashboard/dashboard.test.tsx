@@ -5,7 +5,7 @@
  * F-112: DashboardScreen no longer renders <main>; that is in the layout.
  * F-115: BalancesCard always shows "Chưa hỗ trợ" with EmptyState (state="success").
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -107,9 +107,9 @@ function DashboardWithSelector(): React.JSX.Element {
 // ─── Existing tests (fixed) ────────────────────────────────────────────────
 
 describe("DashboardScreen (F-42)", () => {
-  it("renders main element with aria-label (F-42)", () => {
+  it("DashboardScreen renders no <main> element (F-112)", () => {
     // F-112: DashboardScreen no longer renders <main>; the layout (protected) does.
-    // Verify no duplicate <main> and that the page title heading is present.
+    // Verify no <main> inside the screen component and that the page title heading is present.
     renderWithProviders(<DashboardScreen />);
     expect(screen.queryByRole("main")).toBeNull();
     // "Tổng quan" appears as the page-title heading AND the Card 1 heading.
@@ -214,47 +214,70 @@ describe("DashboardScreen §H (AC-SCR002, AC-T111)", () => {
     );
     renderWithProviders(<DashboardScreen />);
 
-    await waitFor(() => {
-      // Facebook row has revenueChange: 12.5 → success badge, text starts with "+"
-      const badges = screen.getAllByText(/^\+/);
-      expect(badges.some((b) => b.closest("[class*='success']") !== null)).toBe(true);
-    });
-  });
-
-  // 4. Card 1 null revenueChange → "—"
-  it("Card 1 null revenueChange renders '—'", async () => {
-    server.use(
-      http.get("*/api/v1/dashboard/summary", () =>
-        HttpResponse.json<DashboardSummary>(SUMMARY_FIXTURE),
-      ),
-    );
-    renderWithProviders(<DashboardScreen />);
-
     const summaryCard = screen.getByRole("region", { name: "Tổng quan" });
-    // "Cửa hàng" channel has null revenueChange → "—" rendered in the card
-    await waitFor(() => {
-      expect(within(summaryCard).getByText("Cửa hàng")).toBeInTheDocument();
-    });
-    // At least one "—" in the summary table (null revenueChange)
-    expect(within(summaryCard).getAllByText("—").length).toBeGreaterThanOrEqual(1);
-  });
-
-  // 5. Card 1 adSpend null → "—"
-  it("Card 1 adSpend null renders '—'", async () => {
-    server.use(
-      http.get("*/api/v1/dashboard/summary", () =>
-        HttpResponse.json<DashboardSummary>(SUMMARY_FIXTURE),
-      ),
-    );
-    renderWithProviders(<DashboardScreen />);
-
-    const summaryCard = screen.getByRole("region", { name: "Tổng quan" });
-    // Wait for card to load — "Facebook" appears in the summary table
     await waitFor(() => {
       expect(within(summaryCard).getByText("Facebook")).toBeInTheDocument();
     });
-    // adSpend is null for all channels → "—" appears in Ads column cells (at least 3)
-    expect(within(summaryCard).getAllByText("—").length).toBeGreaterThanOrEqual(3);
+
+    // Find the Facebook data row and scope the "%" cell assertion to it
+    const rows = within(summaryCard).getAllByRole("row");
+    const facebookRow = rows.find((r) => within(r).queryByText("Facebook") !== null);
+    expect(facebookRow).toBeTruthy();
+    const cells = within(facebookRow!).getAllByRole("cell");
+    // "%" (revenueChange) is the last column (index 9)
+    const percentCell = cells[cells.length - 1];
+    const badge = within(percentCell).getByText(/^\+/);
+    expect(badge.closest("[class*='success']")).not.toBeNull();
+  });
+
+  // 4. Card 1 null revenueChange → "—" in the % cell of the "Cửa hàng" row
+  it("Card 1 null revenueChange: 'Cửa hàng' row % cell is '—' (within row)", async () => {
+    server.use(
+      http.get("*/api/v1/dashboard/summary", () =>
+        HttpResponse.json<DashboardSummary>(SUMMARY_FIXTURE),
+      ),
+    );
+    renderWithProviders(<DashboardScreen />);
+
+    const summaryCard = screen.getByRole("region", { name: "Tổng quan" });
+    // Wait for data
+    await waitFor(() => {
+      expect(within(summaryCard).getByText("Cửa hàng")).toBeInTheDocument();
+    });
+
+    // Scope to the "Cửa hàng" row and check its % (revenueChange) cell is "—"
+    const rows = within(summaryCard).getAllByRole("row");
+    const cuaHangRow = rows.find((r) => within(r).queryByText("Cửa hàng") !== null);
+    expect(cuaHangRow).toBeTruthy();
+    const cells = within(cuaHangRow!).getAllByRole("cell");
+    // "%" (revenueChange) is the last column (index 9)
+    const percentCell = cells[cells.length - 1];
+    expect(within(percentCell).getByText("—")).toBeInTheDocument();
+  });
+
+  // 5. Card 1 adSpend null → "—" in Facebook row Ads cell (within row)
+  it("Card 1 adSpend null: Facebook row Ads cell is '—' (within row)", async () => {
+    server.use(
+      http.get("*/api/v1/dashboard/summary", () =>
+        HttpResponse.json<DashboardSummary>(SUMMARY_FIXTURE),
+      ),
+    );
+    renderWithProviders(<DashboardScreen />);
+
+    const summaryCard = screen.getByRole("region", { name: "Tổng quan" });
+    // Wait for card to load
+    await waitFor(() => {
+      expect(within(summaryCard).getByText("Facebook")).toBeInTheDocument();
+    });
+
+    // Scope to the Facebook row and check its Ads cell is "—"
+    const rows = within(summaryCard).getAllByRole("row");
+    const facebookRow = rows.find((r) => within(r).queryByText("Facebook") !== null);
+    expect(facebookRow).toBeTruthy();
+    const cells = within(facebookRow!).getAllByRole("cell");
+    // Ads column index: Kênh=0,DT=1,%DT=2,ĐH=3,%ĐH=4,GTTB=5,Ads=6
+    const adsCell = cells[6];
+    expect(within(adsCell).getByText("—")).toBeInTheDocument();
   });
 
   // 6. Changing Card 1 period re-requests EP-013 (AC-SCR002-2)
@@ -295,8 +318,8 @@ describe("DashboardScreen §H (AC-SCR002, AC-T111)", () => {
     expect(url.searchParams.get("from")).toBe(addDays(today, -29));
   });
 
-  // 7. Card 2 renders 14 X labels and sr-only table (AC-SCR002-3)
-  it("Card 2 renders 14 X labels and sr-only table with one row per day (AC-SCR002-3)", async () => {
+  // 7. Card 2 renders 14 X labels, 5 Y ticks, and sr-only table (AC-SCR002-3)
+  it("Card 2 renders 14 X labels, 5 Y ticks, and sr-only table with one row per day (AC-SCR002-3)", async () => {
     renderWithProviders(<DashboardScreen />);
 
     const card2 = screen.getByRole("region", { name: "Doanh thu" });
@@ -305,6 +328,25 @@ describe("DashboardScreen §H (AC-SCR002, AC-T111)", () => {
       const rows = within(card2).getAllByRole("row");
       expect(rows).toHaveLength(15);
     });
+
+    // The <figure> contains both the visual chart and the sr-only table
+    const figure = card2.querySelector("figure");
+    expect(figure).not.toBeNull();
+
+    // 14 X-axis date labels matching dd/MM format (e.g., "17/12").
+    // Scope to the visual bars container to exclude the sr-only table which also
+    // contains the same dates (each date appears once visually + once in table).
+    const barsContainer = figure!.querySelector(".overflow-x-auto") as HTMLElement | null;
+    expect(barsContainer).not.toBeNull();
+    const xLabels = within(barsContainer!).getAllByText(/^\d{2}\/\d{2}$/);
+    expect(xLabels).toHaveLength(14);
+
+    // 5 Y-axis tick labels (compact VND: "0 N", "387,5 N", etc.)
+    // The Y-axis div has class "w-16 text-right pr-1" and contains exactly 5 spans
+    const yAxisDiv = figure!.querySelector(".w-16.pr-1");
+    expect(yAxisDiv).not.toBeNull();
+    const yTicks = yAxisDiv!.querySelectorAll("span");
+    expect(Array.from(yTicks)).toHaveLength(5);
   });
 
   // 8. Changing Card 2 days to 7 re-requests EP-014 with days=7
@@ -389,18 +431,30 @@ describe("DashboardScreen §H (AC-SCR002, AC-T111)", () => {
     });
   });
 
-  // 11. Card 4 shows "Chưa hỗ trợ" and makes no request
-  it("Card 4 shows 'Chưa hỗ trợ' and makes no API request", () => {
-    renderWithProviders(<DashboardScreen />);
+  // 11. Card 4 shows "Chưa hỗ trợ" and makes no API request
+  it("Card 4 shows 'Chưa hỗ trợ' and makes 0 API calls (spy confirms)", async () => {
+    // Add a dashboard API spy before rendering.  BalancesCard (EP-018 removed)
+    // should make zero dashboard calls.  We scope to dashboard/* to avoid
+    // counting the depots request that DepotFilterProvider makes on mount.
+    const apiSpy = vi.fn().mockReturnValue(HttpResponse.json({}));
+    server.use(http.all("*/api/v1/dashboard/*", apiSpy));
+
+    renderWithProviders(<BalancesCard />);
+
+    // Allow one event-loop tick for any async fetch to settle
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+
     const card4 = screen.getByRole("region", { name: "Số dư ví" });
     // Shown immediately — no loading state (state="success" with EmptyState)
     expect(within(card4).getByText(/Chưa hỗ trợ/)).toBeInTheDocument();
     // No spinner (not loading, made no request)
     expect(within(card4).queryByRole("status")).toBeNull();
+    // The spy was never called — BalancesCard made zero API requests
+    expect(apiSpy).toHaveBeenCalledTimes(0);
   });
 
   // 12. Card 6 shows totals and asOf time (EP-017)
-  it("Card 6 shows three stat totals and asOf time element (EP-017)", async () => {
+  it("Card 6 shows formatted totals from the all-stores mock and asOf time (EP-017)", async () => {
     renderWithProviders(<DashboardScreen />);
 
     const card6 = screen.getByRole("region", { name: "Tồn kho" });
@@ -414,6 +468,14 @@ describe("DashboardScreen §H (AC-SCR002, AC-T111)", () => {
     // Verify there is a <time> element in the inventory card
     const timeEl = card6.querySelector("time");
     expect(timeEl).not.toBeNull();
+
+    // Assert the actual formatted values from the all-stores MSW fixture:
+    // totalQtyOnHand: 1240 → vi-VN formatQty → "1.240"
+    // totalCostValue: 148800000 → vi-VN formatVnd → contains "148.800.000"
+    // totalSellValue: 234360000 → vi-VN formatVnd → contains "234.360.000"
+    expect(within(card6).getByText(/1[\.,]240/)).toBeInTheDocument();
+    expect(within(card6).getByText(/148[\.,]800[\.,]000/)).toBeInTheDocument();
+    expect(within(card6).getByText(/234[\.,]360[\.,]000/)).toBeInTheDocument();
   });
 
   // 13. EP-013 404 → Card 1 "Chưa có dữ liệu" while Card 6 still shows data (AC-T111-4)
