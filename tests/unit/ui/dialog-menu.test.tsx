@@ -1,0 +1,126 @@
+/**
+ * F-133: shared Dialog (focus trap, Escape, focus restore) and Menu (arrow-key navigation,
+ * Escape, focus restore). No backend calls.
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React, { useState } from "react";
+import { Dialog } from "@/components/ui/dialog";
+import { Menu, MenuItem } from "@/components/ui/menu";
+
+afterEach(cleanup);
+
+function DialogHost({ onClose = vi.fn(), dismissable = true }: { onClose?: () => void; dismissable?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Mở</button>
+      {open && (
+        <Dialog
+          title="Xác nhận"
+          dismissable={dismissable}
+          onClose={() => {
+            onClose();
+            setOpen(false);
+          }}
+        >
+          <button>Một</button>
+          <button>Hai</button>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+describe("Dialog", () => {
+  it("focuses the dialog, traps Tab and Shift+Tab, closes on Escape and restores focus", async () => {
+    render(<DialogHost />);
+    const opener = screen.getByRole("button", { name: "Mở" });
+    await userEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Xác nhận" });
+    expect(dialog).toHaveFocus();
+
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Một" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Hai" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Một" })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Hai" })).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
+  it("does not close on Escape while not dismissable", async () => {
+    const onClose = vi.fn();
+    render(<DialogHost onClose={onClose} dismissable={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "Mở" }));
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+function MenuHost({ onThird = vi.fn() }: { onThird?: () => void }) {
+  return (
+    <Menu trigger={(props) => <button {...props}>Thao tác</button>}>
+      <MenuItem>Một</MenuItem>
+      <MenuItem disabled>Hai</MenuItem>
+      <MenuItem onClick={onThird}>Ba</MenuItem>
+    </Menu>
+  );
+}
+
+describe("Menu", () => {
+  it("opens with ArrowDown, focuses the first enabled item and skips disabled ones", async () => {
+    render(<MenuHost />);
+    const trigger = screen.getByRole("button", { name: "Thao tác" });
+    trigger.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Một" })).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Ba" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Một" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: "Ba" })).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(screen.getByRole("menuitem", { name: "Một" })).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    expect(screen.getByRole("menuitem", { name: "Ba" })).toHaveFocus();
+  });
+
+  it("closes on Escape and returns focus to the trigger", async () => {
+    render(<MenuHost />);
+    const trigger = screen.getByRole("button", { name: "Thao tác" });
+    await userEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("activates an item with Enter, closes and returns focus to the trigger", async () => {
+    const onThird = vi.fn();
+    render(<MenuHost onThird={onThird} />);
+    const trigger = screen.getByRole("button", { name: "Thao tác" });
+    await userEvent.click(trigger);
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onThird).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes on Tab", async () => {
+    render(<MenuHost />);
+    await userEvent.click(screen.getByRole("button", { name: "Thao tác" }));
+    await userEvent.tab();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});

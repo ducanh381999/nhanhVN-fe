@@ -134,6 +134,37 @@ describe("SupplierForm create", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("F-130: shows a message when a 400 carries only keys that have no rendered field", async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ title: "Bad Request", status: 400, traceId: "t", errors: { body: ["Dữ liệu không hợp lệ."] } }, 400),
+    );
+    renderWithProviders(<SupplierForm />);
+    await typeInto("Tên", "A");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Không thể lưu nhà cung cấp. Vui lòng thử lại.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("F-130: shows a server error for status and type under their selects", async () => {
+    fetchMock.mockImplementation(async () =>
+      json(
+        {
+          title: "Bad Request",
+          status: 400,
+          traceId: "t",
+          errors: { status: ["Trạng thái không hợp lệ."], type: ["Loại không hợp lệ."] },
+        },
+        400,
+      ),
+    );
+    renderWithProviders(<SupplierForm />);
+    await typeInto("Tên", "A");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Trạng thái không hợp lệ.")).toBeInTheDocument();
+    expect(screen.getByText("Loại không hợp lệ.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("keeps input and shows a generic message on other errors", async () => {
     fetchMock.mockImplementation(async () => json({ title: "boom", status: 500, traceId: "t" }, 500));
     renderWithProviders(<SupplierForm />);

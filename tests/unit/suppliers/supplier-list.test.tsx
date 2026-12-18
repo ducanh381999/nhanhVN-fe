@@ -159,6 +159,31 @@ describe("SupplierListScreen", () => {
     });
   });
 
+  it("F-131: shows Vietnamese text when deactivate fails with 404", async () => {
+    fetchMock.mockImplementation(async (_u: string, init?: RequestInit) =>
+      init?.method === "PATCH" ? json({ title: "Not Found", status: 404, traceId: "t" }, 404) : json(page([item()])),
+    );
+    renderWithProviders(<SupplierListScreen />);
+    await screen.findByRole("link", { name: "Công ty A" });
+    await userEvent.click(screen.getByRole("button", { name: "Thao tác Công ty A" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Ngừng giao dịch" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Ngừng giao dịch" }));
+    expect(await screen.findByText("Nhà cung cấp không còn tồn tại. Vui lòng tải lại danh sách.")).toBeInTheDocument();
+    expect(screen.queryByText("Not Found")).toBeNull();
+  });
+
+  it("F-131: shows Vietnamese text when reactivate fails", async () => {
+    fetchMock.mockImplementation(async (_u: string, init?: RequestInit) =>
+      init?.method === "PATCH" ? json({ title: "Unauthorized", status: 500, traceId: "t" }, 500) : json(page([item({ status: "inactive" })])),
+    );
+    renderWithProviders(<SupplierListScreen />);
+    await screen.findByRole("link", { name: "Công ty A" });
+    await userEvent.click(screen.getByRole("button", { name: "Thao tác Công ty A" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Kích hoạt lại" }));
+    expect(await screen.findByText("Không thể kích hoạt lại. Vui lòng thử lại.")).toBeInTheDocument();
+    expect(screen.queryByText("Unauthorized")).toBeNull();
+  });
+
   describe("export", () => {
     beforeEach(() => {
       URL.createObjectURL = vi.fn(() => "blob:x");
@@ -174,7 +199,9 @@ describe("SupplierListScreen", () => {
       await screen.findByRole("link", { name: "Công ty A" });
       await userEvent.click(screen.getByRole("button", { name: "Xuất dữ liệu" }));
       await waitFor(() => expect(click).toHaveBeenCalled());
-      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:x");
+      // F-132: the url is revoked later, not synchronously after click().
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+      await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:x"), { timeout: 3000 });
       const exp = urls().find((u) => u.includes("/export"))!;
       expect(exp).not.toContain("page=");
       click.mockRestore();

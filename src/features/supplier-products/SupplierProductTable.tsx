@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import type { ApiError } from "@/lib/api/client";
 import type { SupplierProductListItem } from "./types";
 
@@ -147,54 +148,22 @@ function Row({
 }
 
 function RowMenu({ label, onDelete }: { label: string; onDelete: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
   return (
-    <div ref={ref} className="relative inline-block text-left">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Thao tác ${label}`}
-        className="rounded px-2 py-1 text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
-        }}
-      >
-        ⋯
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 z-20 mt-1 w-36 rounded border border-gray-200 bg-white py-1 shadow-md"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
-          }}
+    <Menu
+      panelClassName="w-36"
+      trigger={(props) => (
+        <button
+          {...props}
+          aria-label={`Thao tác ${label}`}
+          className="rounded px-2 py-1 text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="block w-full px-3 py-2 text-left text-sm text-danger-700 hover:bg-gray-100 focus-visible:bg-gray-100 focus-visible:outline-none"
-            onClick={() => {
-              setOpen(false);
-              onDelete();
-            }}
-          >
-            Xóa
-          </button>
-        </div>
+          ⋯
+        </button>
       )}
-    </div>
+    >
+      <MenuItem className="text-danger-700" onClick={onDelete}>
+        Xóa
+      </MenuItem>
+    </Menu>
   );
 }

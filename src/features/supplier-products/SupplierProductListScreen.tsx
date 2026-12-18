@@ -4,10 +4,11 @@
  * SupplierProductListScreen — SCR-022. EP-035 (list), EP-038 (delete), EP-039 (bulk delete).
  * AC-018-23..29, AC-018-42, AC-018-43.
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { RangePagination } from "@/features/suppliers/RangePagination";
 import { SupplierSectionTabs } from "@/features/suppliers/SupplierSectionTabs";
 import { useApiClient } from "@/lib/api/use-api-client";
@@ -178,53 +179,18 @@ export function SupplierProductListScreen() {
 }
 
 function ActionsMenu({ selectedCount, onBulkDelete }: { selectedCount: number; onBulkDelete: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
   return (
-    <div ref={ref} className="relative inline-block text-left">
-      <Button
-        variant="secondary"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
-        }}
-      >
-        Thao tác
-      </Button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 z-20 mt-1 w-56 rounded border border-gray-200 bg-white py-1 shadow-md"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
-          }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={selectedCount === 0}
-            className="block w-full px-3 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 focus-visible:bg-gray-100 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent"
-            onClick={() => {
-              setOpen(false);
-              onBulkDelete();
-            }}
-          >
-            Xóa các dòng đã chọn
-          </button>
-        </div>
+    <Menu
+      panelClassName="w-56"
+      trigger={(props) => (
+        <Button variant="secondary" {...props}>
+          Thao tác
+        </Button>
       )}
-    </div>
+    >
+      <MenuItem disabled={selectedCount === 0} onClick={onBulkDelete}>
+        Xóa các dòng đã chọn
+      </MenuItem>
+    </Menu>
   );
 }
