@@ -36,8 +36,14 @@ export function ProductFilters({
     onSearch(inputValue.trim());
   }
 
+  // A category opened from SCR-024 may be inactive, hence missing from EP-009 (ADR-024 D-12).
+  const unknownSelected =
+    categoryId !== "" &&
+    categoriesStatus === "success" &&
+    !categories.some((c) => c.id === categoryId);
   const categoryOptions = [
     { value: "", label: "Tất cả danh mục" },
+    ...(unknownSelected ? [{ value: categoryId, label: "Danh mục đã ngừng hoạt động" }] : []),
     ...categories.map((c) => ({ value: c.id, label: c.name })),
   ];
 
