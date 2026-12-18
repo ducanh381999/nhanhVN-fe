@@ -3,7 +3,7 @@
 /**
  * TopBar — the horizontal header bar rendered by (protected)/layout.tsx inside
  * DepotFilterProvider.
- * Shows: StoreSelector (left-centre) | Avatar + username + logout (right).
+ * Shows: brand (left) | StoreSelector + Avatar + username + logout (right).
  *
  * Uses useDepotFilter() for the store selector. Always called inside
  * DepotFilterProvider (layout.tsx ensures this); throws if not.
@@ -51,8 +51,13 @@ export function TopBar({ className = "" }: TopBarProps) {
         .filter(Boolean)
         .join(" ")}
     >
-      {/* Left: store selector */}
-      <div className="flex items-center gap-2 min-w-0">
+      {/* Left: brand */}
+      <div className="flex items-center min-w-0">
+        <span className="text-base font-bold text-primary-600">nhanhVN</span>
+      </div>
+
+      {/* Right: store selector + user info */}
+      <div className="flex shrink-0 items-center gap-4">
         {hasDepotError ? (
           <Tooltip content="Không tải được danh sách cửa hàng">
             <StoreSelector
@@ -70,10 +75,7 @@ export function TopBar({ className = "" }: TopBarProps) {
             disabled={depotStatus === "loading"}
           />
         )}
-      </div>
 
-      {/* Right: user info */}
-      <div className="flex shrink-0 items-center gap-3">
         {userLoading ? (
           <span
             role="status"
