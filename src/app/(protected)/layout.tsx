@@ -11,6 +11,7 @@ import React from "react";
 import { AuthGuard } from "@/features/auth/AuthGuard";
 import { DepotFilterProvider } from "@/features/depot-filter/DepotFilterProvider";
 import { TopBar } from "@/components/layout/top-bar";
+import { Sidebar } from "@/components/layout/sidebar";
 
 export default function ProtectedLayout({
   children,
@@ -21,6 +22,7 @@ export default function ProtectedLayout({
     <AuthGuard>
       <DepotFilterProvider>
         <TopBar />
+        <Sidebar />
         <main className="flex-1 overflow-auto">{children}</main>
       </DepotFilterProvider>
     </AuthGuard>

@@ -22,6 +22,7 @@ import React from "react";
 // Mock next/navigation so AuthGuard's useRouter() does not throw in JSDOM.
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => "/",
 }));
 
 setupMswLifecycle();

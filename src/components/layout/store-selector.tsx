@@ -31,9 +31,6 @@ export function StoreSelector({
         .filter(Boolean)
         .join(" ")}
     >
-      <span aria-hidden="true" className="text-gray-400 text-sm">
-        🏪
-      </span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
