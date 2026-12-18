@@ -144,7 +144,63 @@ export function createApiClient(config: ApiClientConfig = {}) {
     return body as T;
   }
 
-  return { request };
+  /**
+   * Download a binary/text body (e.g. CSV export). Same base URL and auth header
+   * as `request`. Resolves null on 204; throws ApiError (JSON problem body) on
+   * other non-2xx; calls onUnauthorized on 401.
+   */
+  async function requestBlob(
+    path: string,
+    options: RequestInit = {},
+  ): Promise<{ blob: Blob } | null> {
+    const headers: Record<string, string> = {};
+    if (options.headers) {
+      Object.assign(headers, options.headers as Record<string, string>);
+    }
+    if (config.getAuthHeaders) {
+      Object.assign(headers, config.getAuthHeaders());
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+    } catch {
+      throw new ApiError(
+        "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.",
+        0,
+        { type: "network-error", title: "Network error", status: 0, traceId: "" },
+      );
+    }
+
+    if (res.status === 204) return null;
+
+    if (res.status === 401) {
+      config.onUnauthorized?.();
+    }
+
+    if (!res.ok) {
+      let problem: ApiError["problem"] = {
+        type: "",
+        title: res.status === 401 ? "Unauthorized" : "Request failed",
+        status: res.status,
+        traceId: "",
+      };
+      try {
+        problem = (await res.json()) as ApiError["problem"];
+      } catch {
+        // Non-JSON error body: keep the fallback problem.
+      }
+      throw new ApiError(
+        res.status === 401 ? "Unauthorized" : (problem.title ?? "Request failed"),
+        res.status,
+        problem,
+      );
+    }
+
+    return { blob: await res.blob() };
+  }
+
+  return { request, requestBlob };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
