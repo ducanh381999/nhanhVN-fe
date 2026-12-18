@@ -8,6 +8,8 @@ export interface ButtonProps
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   className?: string;
+  /** React 19 passes ref as a prop; forwarded to the button through ...rest. */
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
 const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {

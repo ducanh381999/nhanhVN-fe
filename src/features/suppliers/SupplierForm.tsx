@@ -115,6 +115,12 @@ function toBody(f: Fields): SupplierWriteFields {
   };
 }
 
+/** Every key of Fields has an input (or select) that can show its own error. */
+const RENDERED_FIELDS: ReadonlySet<string> = new Set<keyof Fields>([
+  "status", "name", "code", "phone", "email", "address", "taxNumber", "type",
+  "idCardNumber", "bankName", "bankBranch", "bankAccountNumber", "bankAccountHolder", "note",
+]);
+
 const STATUS_OPTIONS = [
   { value: "active", label: "Đang giao dịch" },
   { value: "inactive", label: "Ngừng giao dịch" },
@@ -168,6 +174,10 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
           mapped[k] = Array.isArray(msgs) ? msgs[0] : String(msgs);
         }
         setErrors(mapped);
+        // Keys with no rendered field (for example "body") would otherwise fail silently (AC-018-48).
+        if (!Object.keys(mapped).some((k) => RENDERED_FIELDS.has(k))) {
+          setSubmitError("Không thể lưu nhà cung cấp. Vui lòng thử lại.");
+        }
       } else {
         setSubmitError("Không thể lưu nhà cung cấp. Vui lòng thử lại.");
       }
@@ -243,6 +253,11 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
                 value={fields.status}
                 onChange={(v) => set("status", v as SupplierStatus)}
               />
+              {errors.status && (
+                <p role="alert" className="mt-0.5 text-xs text-danger-600">
+                  {errors.status}
+                </p>
+              )}
             </div>
             {text("name", "Tên", { required: true, maxLength: 255 })}
             {text("code", "Mã", { maxLength: 50 })}
@@ -260,6 +275,11 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
                 value={fields.type}
                 onChange={(v) => set("type", v as SupplierType)}
               />
+              {errors.type && (
+                <p role="alert" className="mt-0.5 text-xs text-danger-600">
+                  {errors.type}
+                </p>
+              )}
             </div>
             {text("idCardNumber", "CMND | CCCD", { maxLength: 12, inputMode: "numeric" })}
           </section>

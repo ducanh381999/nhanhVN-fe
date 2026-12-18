@@ -1,8 +1,13 @@
 /**
- * Supplier types — suppliers-api.md v1 (EP-029..EP-034).
- * Hand-written from the approved contract until the OpenAPI 1.4.0 file
- * (T-191) is synced; replace with components["schemas"] aliases then.
+ * Supplier types — aliases of the generated schema (contract/openapi.json 1.4.0,
+ * src/lib/api/schema.d.ts). Where the generator is looser than suppliers-api.md v1
+ * (string enums, `number | string` counters, optional-but-required request fields),
+ * the alias narrows only that member.
  */
+import type { components, operations } from "@/lib/api/schema";
+
+type Schemas = components["schemas"];
+
 export type SupplierType = "individual" | "business";
 export type SupplierStatus = "active" | "inactive";
 
@@ -16,64 +21,30 @@ export const SUPPLIER_STATUS_LABELS: Record<SupplierStatus, string> = {
   inactive: "Ngừng giao dịch",
 };
 
-export interface SupplierListItem {
-  id: string;
-  code: string | null;
-  name: string;
-  type: SupplierType;
-  phone: string | null;
-  status: SupplierStatus;
-  createdByName: string | null;
-  note: string | null;
-  createdAt: string;
-}
+type Narrowed = { type: SupplierType; status: SupplierStatus };
 
-export interface SupplierDetail extends SupplierListItem {
-  email: string | null;
-  address: string | null;
-  taxNumber: string | null;
-  idCardNumber: string | null;
-  bankName: string | null;
-  bankBranch: string | null;
-  bankAccountNumber: string | null;
-  bankAccountHolder: string | null;
-  updatedAt: string;
-}
+export type SupplierListItem = Omit<Schemas["SupplierListItemDto"], keyof Narrowed> & Narrowed;
 
-export interface SupplierWriteFields {
+export type SupplierDetail = Omit<Schemas["SupplierDetailDto"], keyof Narrowed> & Narrowed;
+
+export type SupplierWriteFields = Omit<Schemas["SupplierWriteRequest"], "name" | "status" | "type"> & {
   name: string;
-  code?: string | null;
   status?: SupplierStatus;
   type?: SupplierType;
-  phone?: string | null;
-  email?: string | null;
-  address?: string | null;
-  taxNumber?: string | null;
-  idCardNumber?: string | null;
-  bankName?: string | null;
-  bankBranch?: string | null;
-  bankAccountNumber?: string | null;
-  bankAccountHolder?: string | null;
-  note?: string | null;
-}
+};
 
-export interface SupplierListPage {
+export type SupplierListPage = Omit<Schemas["SupplierListPage"], "items" | "page" | "pageSize" | "totalCount"> & {
   items: SupplierListItem[];
   page: number;
   pageSize: number;
   totalCount: number;
-}
+};
 
-export interface SupplierSearchQuery {
-  page?: number;
-  pageSize?: number;
-  sort?: string;
-  code?: string;
-  name?: string;
-  phone?: string;
-  createdBy?: string;
-  createdFrom?: string;
-  createdTo?: string;
+/** EP-029 query; `type` and `status` also accept "" (filter not set). */
+export type SupplierSearchQuery = Omit<
+  NonNullable<operations["SearchSuppliers"]["parameters"]["query"]>,
+  "type" | "status"
+> & {
   type?: SupplierType | "";
   status?: SupplierStatus | "";
-}
+};
