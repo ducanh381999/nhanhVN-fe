@@ -163,6 +163,44 @@ describe("DisplayOrderInput in the list", () => {
     expect(writes()).toHaveLength(0);
   });
 
+  it.each(["abc", "-1", "1.5", "10000"])("rejects %s on blur without a request and restores the value", async (bad) => {
+    renderWithProviders(<CategoryListScreen />);
+    await screen.findByRole("link", { name: "Nước Hoa Test" });
+    await userEvent.clear(orderInput());
+    await userEvent.type(orderInput(), bad);
+    await userEvent.tab();
+    expect(await screen.findByText("Thứ tự phải là số nguyên từ 0 đến 9999.")).toBeInTheDocument();
+    expect(orderInput()).toHaveValue("3");
+    expect(writes()).toHaveLength(0);
+  });
+
+  it.each([
+    ["0", 0],
+    ["9999", 9999],
+  ])("accepts the boundary value %s on Enter and sends it", async (text, expected) => {
+    renderWithProviders(<CategoryListScreen />);
+    await screen.findByRole("link", { name: "Nước Hoa Test" });
+    await userEvent.clear(orderInput());
+    await userEvent.type(orderInput(), `${text}{Enter}`);
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(JSON.parse(String(writes()[0].init.body))).toEqual({ displayOrder: expected });
+    expect(screen.queryByText("Thứ tự phải là số nguyên từ 0 đến 9999.")).toBeNull();
+  });
+
+  it.each([
+    ["0", 0],
+    ["9999", 9999],
+  ])("accepts the boundary value %s on blur and sends it", async (text, expected) => {
+    renderWithProviders(<CategoryListScreen />);
+    await screen.findByRole("link", { name: "Nước Hoa Test" });
+    await userEvent.clear(orderInput());
+    await userEvent.type(orderInput(), text);
+    await userEvent.tab();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(JSON.parse(String(writes()[0].init.body))).toEqual({ displayOrder: expected });
+    expect(screen.queryByText("Thứ tự phải là số nguyên từ 0 đến 9999.")).toBeNull();
+  });
+
   it("does not send a request when the value is unchanged", async () => {
     renderWithProviders(<CategoryListScreen />);
     await screen.findByRole("link", { name: "Nước Hoa Test" });
