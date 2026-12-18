@@ -24,6 +24,7 @@ import type {
 } from "./types";
 
 const PAGE_SIZE = 50;
+const REVOKE_DELAY_MS = 1_000;
 
 /** Business date (Asia/Ho_Chi_Minh) as YYYYMMDD for the download name. */
 function businessDateStamp(now = new Date()): string {
@@ -88,7 +89,8 @@ export function SupplierListScreen() {
         a.click();
         a.remove();
       } finally {
-        URL.revokeObjectURL(url);
+        // Revoking right after click() can cancel the download in some browsers.
+        setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
       }
     } catch (e) {
       const ae = e as ApiError;

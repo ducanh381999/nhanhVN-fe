@@ -1,59 +1,54 @@
 /**
- * Supplier-product types — suppliers-api.md v1 (EP-035..EP-039).
- * Hand-written from the approved contract until the OpenAPI 1.4.0 file
- * (T-191) is synced; replace with components["schemas"] aliases then.
+ * Supplier-product types — aliases of the generated schema (contract/openapi.json 1.4.0,
+ * src/lib/api/schema.d.ts). Where the generator is looser than suppliers-api.md v1
+ * (`number | string` counters, optional-but-required request fields), the alias narrows
+ * only that member.
  */
-export interface SupplierProductListItem {
-  id: string;
-  supplierId: string;
-  supplierName: string;
-  supplierCode: string | null;
-  productId: string;
-  productCode: string;
-  productBarcode: string | null;
-  productName: string;
-  createdAt: string;
-}
+import type { components, operations } from "@/lib/api/schema";
 
-export interface SupplierProductListPage {
+type Schemas = components["schemas"];
+
+export type SupplierProductListItem = Schemas["SupplierProductListItemDto"];
+
+export type SupplierProductListPage = Omit<
+  Schemas["SupplierProductListPage"],
+  "items" | "page" | "pageSize" | "totalCount"
+> & {
   items: SupplierProductListItem[];
   page: number;
   pageSize: number;
   totalCount: number;
-}
+};
 
-export interface SupplierProductSearchQuery {
-  page?: number;
-  pageSize?: number;
-  sort?: string;
-  supplierCode?: string;
-  supplierId?: string;
-  product?: string;
+/** EP-035 query; `repeated` and `parentOnly` are only ever sent as true. */
+export type SupplierProductSearchQuery = Omit<
+  NonNullable<operations["ListSupplierProducts"]["parameters"]["query"]>,
+  "repeated" | "parentOnly"
+> & {
   repeated?: true;
   parentOnly?: true;
-}
+};
 
-export interface SelectableProduct {
-  id: string;
-  code: string;
-  barcode: string | null;
-  name: string;
-}
+export type SelectableProduct = Schemas["SelectableProductDto"];
 
-export interface SelectableProductsQuery {
-  q?: string;
+/** EP-037 query; the generator types `limit` as string, the client sends a number. */
+export type SelectableProductsQuery = Omit<
+  NonNullable<operations["ListSelectableProducts"]["parameters"]["query"]>,
+  "limit"
+> & {
   limit?: number;
-}
+};
 
-export interface CreateSupplierProductsBody {
+export type CreateSupplierProductsBody = Omit<
+  Schemas["SupplierProductCreateRequest"],
+  "supplierId" | "productIds"
+> & {
   supplierId: string;
   productIds: string[];
-}
+};
 
-export interface CreateSupplierProductsResult {
-  items: SupplierProductListItem[];
-}
+export type CreateSupplierProductsResult = Schemas["SupplierProductCreateResponse"];
 
-export interface BulkDeleteResult {
+export type BulkDeleteResult = Omit<Schemas["SupplierProductBulkDeleteResponse"], "deletedCount"> & {
   deletedCount: number;
-}
+};
