@@ -200,7 +200,52 @@ export function createApiClient(config: ApiClientConfig = {}) {
     return { blob: await res.blob() };
   }
 
-  return { request, requestBlob };
+  /**
+   * POST multipart/form-data (e.g. category file upload, EP-050). Same base URL and auth
+   * header as `request`. No Content-Type header is set: the browser adds the multipart
+   * boundary. 401 → onUnauthorized; non-2xx → ApiError from the problem body; 204 → undefined.
+   */
+  async function requestForm<T>(path: string, formData: FormData): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (config.getAuthHeaders) {
+      Object.assign(headers, config.getAuthHeaders());
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, { method: "POST", headers, body: formData });
+    } catch {
+      throw new ApiError(
+        "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.",
+        0,
+        { type: "network-error", title: "Network error", status: 0, traceId: "" },
+      );
+    }
+
+    if (res.status === 401) {
+      config.onUnauthorized?.();
+    }
+    if (res.status === 204) return undefined as T;
+
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw new ApiError(
+        res.status === 401 ? "Unauthorized" : `Unexpected response from server (status ${res.status})`,
+        res.status,
+        { type: "", title: res.status === 401 ? "Unauthorized" : "Unexpected response", status: res.status, traceId: "" },
+      );
+    }
+
+    if (!res.ok) {
+      const problem = body as ApiError["problem"];
+      throw new ApiError(res.status === 401 ? "Unauthorized" : (problem.title ?? "Request failed"), res.status, problem);
+    }
+    return body as T;
+  }
+
+  return { request, requestBlob, requestForm };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;

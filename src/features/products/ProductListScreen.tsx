@@ -24,12 +24,12 @@ import type {
 
 const PAGE_SIZE = 20;
 
-export function ProductListScreen() {
+export function ProductListScreen({ initialCategoryId }: { initialCategoryId?: string } = {}) {
   const { depotId, depots } = useDepotFilter();
 
   // Filters
   const [q, setQ] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState(initialCategoryId ?? "");
   const [brandId, setBrandId] = useState("");
   // Page state — reset to 1 on depot change via previous-value pattern (no useEffect).
   const [page, setPage] = useState(1);
