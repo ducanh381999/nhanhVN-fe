@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "nhanhVN API",
-    "version": "1.5.0"
+    "version": "1.5.1"
   },
   "servers": [
     {
@@ -3289,10 +3289,11 @@
             }
           },
           "status": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string"
           }
         }
       },
@@ -3400,6 +3401,10 @@
             "format": "uuid"
           },
           "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
             "type": "string"
           },
           "displayOrder": {
@@ -3432,6 +3437,11 @@
             ]
           },
           "parentStatus": {
+            "enum": [
+              "active",
+              "inactive",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -3488,13 +3498,11 @@
         "type": "object",
         "properties": {
           "displayOrder": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonElement"
-              }
+            "maximum": 9999,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
             ]
           }
         }
@@ -3513,9 +3521,18 @@
             "format": "uuid"
           },
           "kind": {
+            "enum": [
+              "image",
+              "icon"
+            ],
             "type": "string"
           },
           "contentType": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
             "type": "string"
           },
           "sizeBytes": {
@@ -3532,6 +3549,10 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "image",
+              "icon"
+            ],
             "type": "string"
           },
           "file": {
@@ -3610,6 +3631,10 @@
             "format": "uuid"
           },
           "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
             "type": "string"
           },
           "displayOrder": {
@@ -3749,10 +3774,11 @@
         "type": "object",
         "properties": {
           "status": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string"
           }
         }
       },
@@ -3779,10 +3805,11 @@
             "format": "uuid"
           },
           "status": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string"
           },
           "showOnHome": {
             "type": [
@@ -4812,7 +4839,6 @@
           }
         }
       },
-      "JsonElement": { },
       "LoginRequest": {
         "required": [
           "username",
