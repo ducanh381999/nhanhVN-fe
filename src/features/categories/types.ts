@@ -1,24 +1,21 @@
 /**
- * Category types — categories-api.md v1 (OpenAPI 1.5.0), derived from the generated schema.
- * The generator widens integers to `number | string` and enums to `string`; the narrowed
- * shapes below are what the contract promises (Enumerations, Shared schemas).
+ * Category types — categories-api.md v1 (OpenAPI 1.5.1), derived from the generated schema.
+ * Enums (status, parentStatus) are precise in the schema and used as generated. The generator
+ * still widens integers to `number | string`, so displayOrder and the counts are narrowed here
+ * to what the contract promises (Shared schemas).
  */
 import type { components } from "@/lib/api/schema";
 
 type Schemas = components["schemas"];
 
-export type CategoryStatus = "active" | "inactive";
+export type CategoryStatus = NonNullable<Schemas["CategoryStatusRequest"]["status"]>;
 
 export const CATEGORY_STATUS_LABELS: Record<CategoryStatus, string> = {
   active: "Hoạt động",
   inactive: "Ngừng hoạt động",
 };
 
-export type CategoryListItem = Omit<
-  Schemas["CategoryListItemDto"],
-  "status" | "displayOrder" | "productCount"
-> & {
-  status: CategoryStatus;
+export type CategoryListItem = Omit<Schemas["CategoryListItemDto"], "displayOrder" | "productCount"> & {
   displayOrder: number | null;
   productCount: number;
 };
@@ -30,13 +27,8 @@ export interface CategoryListPage {
   totalCount: number;
 }
 
-export type CategoryDetail = Omit<
-  Schemas["CategoryDetailDto"],
-  "status" | "displayOrder" | "parentStatus"
-> & {
-  status: CategoryStatus;
+export type CategoryDetail = Omit<Schemas["CategoryDetailDto"], "displayOrder"> & {
   displayOrder: number | null;
-  parentStatus: CategoryStatus | null;
 };
 
 export type CategoryOption = Schemas["CategoryOptionDto"];

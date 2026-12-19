@@ -524,7 +524,8 @@ export interface components {
         };
         CategoryBulkStatusRequest: {
             ids?: null | string[];
-            status?: null | string;
+            /** @enum {string} */
+            status?: "active" | "inactive";
         };
         CategoryBulkStatusResponse: {
             /** Format: int32 */
@@ -547,7 +548,8 @@ export interface components {
             name: string;
             /** Format: uuid */
             parentId: null | string;
-            status: string;
+            /** @enum {string} */
+            status: "active" | "inactive";
             /** Format: int32 */
             displayOrder: null | number | string;
             /** Format: uuid */
@@ -555,7 +557,8 @@ export interface components {
             /** Format: uuid */
             iconFileId: null | string;
             parentName: null | string;
-            parentStatus: null | string;
+            /** @enum {null|string} */
+            parentStatus: "active" | "inactive" | null;
             showOnHome: boolean;
             description: null | string;
             tags: string[];
@@ -567,18 +570,21 @@ export interface components {
             updatedAt: string;
         };
         CategoryDisplayOrderRequest: {
-            displayOrder?: null | components["schemas"]["JsonElement"];
+            displayOrder?: null | number;
         };
         CategoryFileDto: {
             /** Format: uuid */
             id: string;
-            kind: string;
-            contentType: string;
+            /** @enum {string} */
+            kind: "image" | "icon";
+            /** @enum {string} */
+            contentType: "image/jpeg" | "image/png" | "image/webp";
             /** Format: int32 */
             sizeBytes: number | string;
         };
         CategoryFileUploadForm: {
-            kind?: string;
+            /** @enum {string} */
+            kind?: "image" | "icon";
             file?: null | components["schemas"]["IFormFile"];
         };
         CategoryItemDto: {
@@ -594,7 +600,8 @@ export interface components {
             name: string;
             /** Format: uuid */
             parentId: null | string;
-            status: string;
+            /** @enum {string} */
+            status: "active" | "inactive";
             /** Format: int32 */
             displayOrder: null | number | string;
             /** Format: uuid */
@@ -628,14 +635,16 @@ export interface components {
             items: components["schemas"]["CategoryOptionDto"][];
         };
         CategoryStatusRequest: {
-            status?: null | string;
+            /** @enum {string} */
+            status?: "active" | "inactive";
         };
         CategoryWriteRequest: {
             name?: null | string;
             code?: null | string;
             /** Format: uuid */
             parentId?: null | string;
-            status?: null | string;
+            /** @enum {string} */
+            status?: "active" | "inactive";
             showOnHome?: null | boolean;
             /** Format: int32 */
             displayOrder?: null | number | string;
@@ -835,7 +844,6 @@ export interface components {
             totalSellValue: number | string;
             asOf: string;
         };
-        JsonElement: unknown;
         LoginRequest: {
             username: string;
             password: string;
