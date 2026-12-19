@@ -50,7 +50,25 @@ function isBlankDocument(e: Editor): boolean {
   return doc.childCount === 1 && doc.firstChild?.type.name === "paragraph" && doc.firstChild.content.size === 0;
 }
 
-type Chain = ReturnType<Editor["chain"]>;
+const TRAILING_EMPTY_P_RE = /<p(?:\s[^>]*)?>(?:<br[^>]*>)?<\/p>$/;
+
+/**
+ * StarterKit keeps an empty paragraph after a final table or heading so the user can keep typing.
+ * That paragraph stays in the editor but is not saved: only a single, final, empty paragraph is
+ * removed, and only when the document has other content. Empty paragraphs elsewhere are kept.
+ */
+function serialize(e: Editor): string {
+  if (isBlankDocument(e)) return "";
+  const doc = e.state.doc;
+  const html = e.getHTML();
+  const lastNode = doc.lastChild;
+  if (doc.childCount > 1 && lastNode?.type.name === "paragraph" && lastNode.content.size === 0) {
+    return html.replace(TRAILING_EMPTY_P_RE, "");
+  }
+  return html;
+}
+
+type Chain =ReturnType<Editor["chain"]>;
 
 function run(editor: Editor, build: (chain: Chain) => Chain) {
   build(editor.chain().focus(undefined, { scrollIntoView: false })).run();
@@ -296,7 +314,7 @@ export function RichTextEditor({ value, onChange, invalid, describedBy }: RichTe
       },
     },
     onUpdate: ({ editor: e }) => {
-      onChangeRef.current(isBlankDocument(e) ? "" : e.getHTML());
+      onChangeRef.current(serialize(e));
     },
   });
 

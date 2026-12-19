@@ -131,9 +131,44 @@ describe("RichTextEditor", () => {
       await waitFor(() => expect(last()).toContain(tag));
     }
     fireEvent.change(select, { target: { value: "p" } });
-    // StarterKit's trailing-node rule may leave an empty paragraph after a heading.
-    await waitFor(() => expect(last()).toContain("<p>Title</p>"));
-    expect(last()).not.toContain("<h");
+    // StarterKit's trailing-node rule may leave an empty paragraph after a heading; it is not emitted.
+    await waitFor(() => expect(last()).toBe("<p>Title</p>"));
+  });
+
+  describe("trailing empty paragraph (F-146)", () => {
+    it("does not emit a trailing <p></p> after a final heading", async () => {
+      const { setContent, last } = await setup();
+      await setContent("<h2>Title</h2>");
+      expect(last()).toBe("<h2>Title</h2>");
+    });
+
+    it("does not emit a trailing <p></p> after a final table", async () => {
+      const { last } = await setup();
+      await userEvent.click(screen.getByRole("button", { name: "Chèn bảng 3x3" }));
+      await waitFor(() => expect(last()).toContain("<table"));
+      expect(last()).toMatch(/<\/table>$/);
+      expect(last()).not.toMatch(/<p><\/p>$/);
+    });
+
+    it("removes only the final empty paragraph of a document with other content", async () => {
+      const { setContent, last } = await setup();
+      await setContent("<p>A</p><p></p>");
+      expect(last()).toBe("<p>A</p>");
+    });
+
+    it("leaves an empty paragraph in the middle of the document untouched", async () => {
+      const { setContent, last } = await setup();
+      await setContent("<p>A</p><p></p><p>B</p>");
+      expect(last()).toBe("<p>A</p><p></p><p>B</p>");
+    });
+
+    it("leaves a paragraph-only document unchanged and still emits '' for an empty one", async () => {
+      const { setContent, last } = await setup();
+      await setContent("<p>Only</p>");
+      expect(last()).toBe("<p>Only</p>");
+      await setContent("<p></p>");
+      expect(last()).toBe("");
+    });
   });
 
   it("aligns text on paragraphs", async () => {
