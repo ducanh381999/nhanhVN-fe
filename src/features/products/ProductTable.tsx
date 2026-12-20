@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { ProductImage } from "@/features/product-detail/ProductImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,6 +15,8 @@ export interface ProductTableProps {
   items: ProductListItem[];
   error: ApiError | null;
   onRetry: () => void;
+  /** Opens the detail over the list; without it the name link goes to the detail page. */
+  onOpenDetail?: (productId: string) => void;
 }
 
 export function ProductTable({
@@ -20,6 +24,7 @@ export function ProductTable({
   items,
   error,
   onRetry,
+  onOpenDetail,
 }: ProductTableProps) {
   if (status === "loading") {
     return (
@@ -79,7 +84,7 @@ export function ProductTable({
         </thead>
         <tbody>
           {items.map((item) => (
-            <ProductRow key={item.id} item={item} />
+            <ProductRow key={item.id} item={item} onOpenDetail={onOpenDetail} />
           ))}
         </tbody>
       </table>
@@ -115,9 +120,17 @@ function TableHead() {
   );
 }
 
-function ProductRow({ item }: { item: ProductListItem }) {
+function ProductRow({ item, onOpenDetail }: { item: ProductListItem } & Pick<ProductTableProps, "onOpenDetail">) {
   const qty = toNumber(item.qtyAvailable);
   const isOutOfStock = qty <= 0;
+
+  function openDetail(e: React.MouseEvent<HTMLAnchorElement>) {
+    // Modified clicks keep the browser behaviour (open in a new tab or window).
+    if (!onOpenDetail || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    e.currentTarget.focus(); // the modal returns focus here; not every browser focuses a clicked link
+    onOpenDetail(item.id);
+  }
 
   return (
     <tr className="border-b border-gray-100 hover:bg-gray-50">
@@ -127,10 +140,25 @@ function ProductRow({ item }: { item: ProductListItem }) {
       </td>
       {/* Tên + barcode */}
       <td className="px-3 py-2.5">
-        <span className="font-medium text-gray-900">{item.name}</span>
-        {item.barcode != null && (
-          <span className="block text-xs text-gray-400">{item.barcode}</span>
-        )}
+        <div className="flex items-center gap-2">
+          <ProductImage
+            fileId={item.imageFileId}
+            imageUrl={item.imageUrl}
+            alt=""
+            className="h-10 w-10 shrink-0 rounded object-cover"
+            placeholder={() => (
+              <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-gray-100" />
+            )}
+          />
+          <div className="min-w-0">
+            <Link href={`/products/${item.id}`} onClick={openDetail} className="font-medium text-primary-600 hover:underline">
+              {item.name}
+            </Link>
+            {item.barcode != null && (
+              <span className="block text-xs text-gray-400">{item.barcode}</span>
+            )}
+          </div>
+        </div>
       </td>
       {/* Thương hiệu */}
       <td className="px-3 py-2.5 text-gray-600">

@@ -5,11 +5,12 @@
  * EP-007, EP-009, EP-010, EP-011.
  * AC-SCR005-1..5, AC-US014-1..3, AC-020-4, AC-020-65..84.
  */
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
+import { ProductDetailModal } from "@/features/product-detail/ProductDetailModal";
 import { RangePagination } from "@/features/suppliers/RangePagination";
 import { listBrands, listCategories, listProducts } from "./products-api";
 import { EMPTY_FILTERS, toProductQuery, type ProductFilterState } from "./filter-state";
@@ -37,6 +38,9 @@ export function ProductListScreen({ initialCategoryId }: { initialCategoryId?: s
   // Bumped by the drawer's "Lọc" and "Xóa bộ lọc": reloads and re-syncs the search box.
   const [revision, setRevision] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // SCR-027 opens over the list, so filters and page are untouched (AC-020-3).
+  const [detailProductId, setDetailProductId] = useState<string | null>(null);
+  const closeDetail = useCallback(() => setDetailProductId(null), []);
   // Page state — reset to 1 on depot change via previous-value pattern (no useEffect).
   const [page, setPage] = useState(1);
   const [prevDepotId, setPrevDepotId] = useState(depotId);
@@ -134,7 +138,12 @@ export function ProductListScreen({ initialCategoryId }: { initialCategoryId?: s
         items={productsData?.items ?? []}
         error={productsError}
         onRetry={retryProducts}
+        onOpenDetail={setDetailProductId}
       />
+
+      {detailProductId && (
+        <ProductDetailModal key={detailProductId} productId={detailProductId} onClose={closeDetail} />
+      )}
 
       {productsStatus === "success" && productsData && (
         <RangePagination
