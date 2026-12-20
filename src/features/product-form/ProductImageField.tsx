@@ -49,6 +49,7 @@ export function ProductImageField({ fileId, imageUrl, onChange, onUploadingChang
   const [localError, setLocalError] = useState<string | null>(null);
   const [local, setLocal] = useState<{ id: string; url: string } | null>(null);
   const [stored, setStored] = useState<{ id: string; url: string } | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
   const localUrl = local?.url;
 
   useEffect(() => {
@@ -105,9 +106,14 @@ export function ProductImageField({ fileId, imageUrl, onChange, onUploadingChang
   return (
     <div>
       <div className="flex min-h-24 flex-wrap items-center justify-center gap-3 rounded border border-dashed border-gray-300 bg-gray-50 p-4">
-        {preview ? (
+        {preview && preview !== broken ? (
           // eslint-disable-next-line @next/next/no-img-element -- blob: preview or legacy address
-          <img src={preview} alt="Ảnh sản phẩm đã chọn" className="h-20 w-20 rounded object-cover" />
+          <img
+            src={preview}
+            alt="Ảnh sản phẩm đã chọn"
+            className="h-20 w-20 rounded object-cover"
+            onError={() => setBroken(preview)}
+          />
         ) : (
           hasImage && <span className="text-sm text-gray-500">Chưa xem được ảnh</span>
         )}

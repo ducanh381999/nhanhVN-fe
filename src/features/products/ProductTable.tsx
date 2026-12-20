@@ -10,6 +10,13 @@ import { formatVnd, toNumber } from "@/lib/format/number";
 import type { ProductListItem } from "./types";
 import type { ApiError } from "@/lib/api/client";
 
+const exactVnd = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
+
+/** A digit string is an amount above 2^53 (see exact-money.ts); BigInt keeps every digit. */
+function formatPrice(value: number | string): string {
+  return typeof value === "string" && /^\d+$/.test(value) ? exactVnd.format(BigInt(value)) : formatVnd(value);
+}
+
 export interface ProductTableProps {
   status: "loading" | "success" | "error";
   items: ProductListItem[];
@@ -177,11 +184,11 @@ function ProductRow({ item, onOpenDetail }: { item: ProductListItem } & Pick<Pro
       </td>
       {/* Giá vốn */}
       <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">
-        {formatVnd(item.costPrice)}
+        {formatPrice(item.costPrice)}
       </td>
       {/* Giá bán */}
       <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">
-        {formatVnd(item.sellPrice)}
+        {formatPrice(item.sellPrice)}
       </td>
       {/* Trạng thái */}
       <td className="px-3 py-2.5">

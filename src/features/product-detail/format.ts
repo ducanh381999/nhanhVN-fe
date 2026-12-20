@@ -1,10 +1,12 @@
 /** Display formats of SCR-027 (NFR-020-6). Display only, no money arithmetic. */
+import { formatMoney } from "@/features/product-form/validation";
 import { BUSINESS_TZ } from "@/lib/format/date";
 import { formatQty } from "@/lib/format/number";
 
-/** 2200000 → "2.200.000"; unset → "". */
+/** 2200000 → "2.200.000"; unset → "". A digit string is grouped as text, so no digit is lost. */
 export function formatAmount(value: number | string | null): string {
-  return value === null ? "" : formatQty(value);
+  if (value === null) return "";
+  return typeof value === "string" ? formatMoney(value) : formatQty(value);
 }
 
 const marginFormatter = new Intl.NumberFormat("vi-VN", {

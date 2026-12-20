@@ -4,6 +4,7 @@
  */
 import type { ApiClient } from "@/lib/api/client";
 import { buildQuery } from "@/lib/api/query";
+import { getExactMoney } from "./exact-money";
 import type {
   CategoryListResponse,
   ProductListPage,
@@ -18,7 +19,7 @@ export async function listProducts(
   const qs = buildQuery(
     query as Record<string, string | number | boolean | null | undefined>,
   );
-  return client.request<ProductListPage>(`/api/v1/products${qs}`);
+  return getExactMoney<ProductListPage>(client, `/api/v1/products${qs}`);
 }
 
 export async function listCategories(

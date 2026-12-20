@@ -72,7 +72,7 @@ function rangeError(
 ): string | undefined {
   const sides = [from.trim(), to.trim()];
   if (sides.some((v) => v !== "" && !isValid(v))) return invalidMessage;
-  if (sides[0] !== "" && sides[1] !== "" && Number(sides[0]) > Number(sides[1])) {
+  if (sides[0] !== "" && sides[1] !== "" && BigInt(sides[0]) > BigInt(sides[1])) {
     return `${label} từ không được lớn hơn ${label} đến.`;
   }
   return undefined;
@@ -80,6 +80,8 @@ function rangeError(
 
 const isStockQty = (v: string) => /^-?\d+$/.test(v) && Number(v) >= INT32_MIN && Number(v) <= INT32_MAX;
 const isWholeAmount = (v: string) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v));
+/** products-api v3: 0..999 999 999 999 999 999, that is at most 18 significant digits. */
+const isPrice = (v: string) => /^0*\d{1,18}$/.test(v);
 
 export function validateFilters(f: ProductFilterState): FilterErrors {
   const errors: FilterErrors = {};
@@ -87,7 +89,7 @@ export function validateFilters(f: ProductFilterState): FilterErrors {
   const qty = rangeError(f.qtyFrom, f.qtyTo, isStockQty, "Tồn phải là số nguyên.", "Tồn");
   if (qty) errors.qty = qty;
 
-  const price = rangeError(f.priceFrom, f.priceTo, isWholeAmount, "Giá phải là số nguyên không âm.", "Giá");
+  const price = rangeError(f.priceFrom, f.priceTo, isPrice,"Giá phải là số nguyên không âm.", "Giá");
   if (price) errors.price = price;
 
   if (f.createdFrom && f.createdTo) {
@@ -107,6 +109,12 @@ export function validateFilters(f: ProductFilterState): FilterErrors {
 const text = (v: string) => v.trim() || undefined;
 const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
+/** A price a JS number cannot hold exactly stays text. */
+const price = (v: string) => {
+  const n = num(v);
+  return n === undefined || Number.isSafeInteger(n) ? n : v.trim();
+};
+
 /**
  * EP-007 filter parameters for an applied (already validated) state.
  * Returns null when "ID" or "ID cha" is not a uuid: nothing can match (AC-020-67).
@@ -116,8 +124,8 @@ export function toProductQuery(f: ProductFilterState): ProductListQuery | null {
   const parentId = text(f.parentId);
   if ((id && !UUID.test(id)) || (parentId && !UUID.test(parentId))) return null;
 
-  const priceFrom = num(f.priceFrom);
-  const priceTo = num(f.priceTo);
+  const priceFrom = price(f.priceFrom);
+  const priceTo = price(f.priceTo);
   const grams = num(f.weightGrams);
   const kg = grams === undefined ? undefined : grams / 1000;
 

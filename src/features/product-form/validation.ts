@@ -184,7 +184,7 @@ export function validateProduct(v: ProductFormValues, mode: "create" | "edit"): 
   if (mode === "edit" && !code) e.code = "Vui lòng nhập mã sản phẩm.";
   else if (code.length > 100) e.code = "Mã sản phẩm tối đa 100 ký tự.";
   if (v.barcode.trim().length > 100) e.barcode = "Mã vạch tối đa 100 ký tự.";
-  if (v.unit.trim().length > 50) e.unit = "Đơn vị tính tối đa 50 ký tự.";
+  if (v.unit.trim().length > 50) e.unit = "Đơn vị tối đa 50 ký tự.";
 
   const tags = normalizeTags([...v.tags, v.tagDraft]);
   if (tags.some((t) => t.length > TAG_MAX_LENGTH)) e.tags = TAG_LENGTH_MESSAGE;
