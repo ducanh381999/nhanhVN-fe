@@ -10,9 +10,14 @@ export type ProductListPage =
 export type ProductListItem =
   components["schemas"]["ProductListItemDto"];
 
-export type ProductListQuery = NonNullable<
-  operations["GetProducts"]["parameters"]["query"]
->;
+/** A price bound above 2^53 is sent as its digit string; the URL text is the same. */
+export type ProductListQuery = Omit<
+  NonNullable<operations["GetProducts"]["parameters"]["query"]>,
+  "priceFrom" | "priceTo"
+> & {
+  priceFrom?: number | string;
+  priceTo?: number | string;
+};
 
 export type CategoryListResponse =
   components["schemas"]["CategoryListResponse"];
