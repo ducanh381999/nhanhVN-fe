@@ -81,6 +81,43 @@ describe("ProductFilterDrawer", () => {
     expect(productUrls()).toHaveLength(1);
   });
 
+  it.each([
+    ["inside the panel", (drawer: HTMLElement) => drawer],
+    ["on the backdrop", (drawer: HTMLElement) => drawer.parentElement!],
+  ])("keeps the Tab trap and Esc after a blank click %s (BUG-011, AC-020-89)", async (_, blank) => {
+    const { user, opener, drawer } = await open();
+    const first = within(drawer).getByRole("tab", { name: "Tất cả bộ lọc" });
+    const last = within(drawer).getByRole("button", { name: "Xóa bộ lọc" });
+
+    await user.click(blank(drawer));
+    await user.tab();
+    expect(first).toHaveFocus();
+
+    await user.click(blank(drawer));
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+
+    await user.click(blank(drawer));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
+  it("lets an open option list consume the first Esc (AC-020-89)", async () => {
+    const { user, drawer } = await open();
+    const brand = within(drawer).getByRole("combobox", { name: "Thương hiệu" });
+    await waitFor(() => expect(brand).toBeEnabled());
+    await user.click(brand);
+    expect(brand).toHaveAttribute("aria-expanded", "true");
+
+    await user.keyboard("{Escape}");
+    expect(brand).toHaveAttribute("aria-expanded", "false");
+    expect(drawer).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("disables unsupported fields with a hint (AC-020-82)", async () => {
     const { drawer } = await open();
     for (const label of ["Danh mục nội bộ", "IMEI", "Tồn theo SP cha", "Đặc điểm", "Tag website"]) {

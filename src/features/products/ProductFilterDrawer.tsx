@@ -93,25 +93,32 @@ export function ProductFilterDrawer({
     onClear();
   }
 
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") {
-      // An open option list consumes the first Escape.
-      if (!e.defaultPrevented) onClose();
-      return;
+  // On the document, so Esc and the Tab trap still work when focus has left the panel.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        // An open option list consumes the first Escape.
+        if (!e.defaultPrevented) onClose();
+        return;
+      }
+      const panel = panelRef.current;
+      if (e.key !== "Tab" || !panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = !panel.contains(active);
+      if (e.shiftKey && (active === first || active === panel || outside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || outside)) {
+        e.preventDefault();
+        first.focus();
+      }
     }
-    const panel = panelRef.current;
-    if (e.key !== "Tab" || !panel) return;
-    const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   // No whitespace allowed: aria-describedby reads it as a list of ids.
   const idFor = (label: string) => `${uid}-${label.replace(/\s+/g, "-")}`;
@@ -236,8 +243,8 @@ export function ProductFilterDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Bộ lọc sản phẩm"
-        onKeyDown={onKeyDown}
-        className="flex h-full w-full max-w-5xl flex-col overflow-y-auto bg-gray-50 shadow-lg"
+        tabIndex={-1}
+        className="flex h-full w-full max-w-5xl flex-col overflow-y-auto bg-gray-50 shadow-lg outline-none"
       >
         <div className="flex items-center justify-between border-b border-gray-200 px-4">
           <div role="tablist" aria-label="Loại bộ lọc" className="flex gap-4">

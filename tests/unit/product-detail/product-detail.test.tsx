@@ -178,6 +178,16 @@ describe("Detail modal over the list", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("keeps the Tab trap and Esc after a click on the backdrop (AC-020-89)", async () => {
+    const dialog = await openModal();
+    await userEvent.click(dialog.parentElement!);
+    await userEvent.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.click(dialog.parentElement!);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("shows an error with retry and leaves the list usable (AC-020-64)", async () => {
     routes[`GET /api/v1/products/${ID}`] = () => problem(500);
     renderWithProviders(<ProductListScreen />);
