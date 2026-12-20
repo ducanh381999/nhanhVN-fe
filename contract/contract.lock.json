@@ -1,6 +1,6 @@
 {
-  "version": "1.5.1",
-  "syncedAt": "2026-12-18T16:43:02.346Z",
-  "sha256": "f2456ff33e1f0a07e0162a415211b719d23e3766f130908bed9cd9085228fe1e",
-  "backendCommit": "80932c9"
+  "version": "1.6.0",
+  "syncedAt": "2026-12-19T07:23:04.865Z",
+  "sha256": "4b8d8093d183eb98af13a0737243967b04f7be728048fa9e18724ae139d314de",
+  "backendCommit": "04fe702"
 }

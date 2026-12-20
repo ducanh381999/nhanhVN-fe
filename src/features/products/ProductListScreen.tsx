@@ -6,6 +6,7 @@
  * AC-SCR005-1..5, AC-US014-1..3, AC-020-4, AC-020-65..84.
  */
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
@@ -97,7 +98,17 @@ export function ProductListScreen({ initialCategoryId }: { initialCategoryId?: s
   }, [productsData, depots]);
 
   return (
-    <PageContainer title="Sản phẩm">
+    <PageContainer
+      title="Sản phẩm"
+      actions={
+        <Link
+          href="/products/new"
+          className="inline-flex h-9 items-center justify-center rounded bg-green-700 px-4 text-sm font-medium text-white hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
+        >
+          Thêm mới
+        </Link>
+      }
+    >
       {/* Scope line — AC-US014-3 */}
       <p className="text-xs text-gray-500" aria-live="polite">
         Tồn kho theo: <span className="font-medium">{scopeDepotName}</span>

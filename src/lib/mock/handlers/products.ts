@@ -54,6 +54,7 @@ function makeProduct(
     barcode: i % 4 === 0 ? null : `893601234${String(i).padStart(4, "0")}`,
     name: `Sản phẩm ${i}`,
     imageUrl: null,
+    imageFileId: null,
     unit: "cái",
     costPrice: 50000 + i * 1000,
     sellPrice: 80000 + i * 1500,
