@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import type { CategoryItem, ReferenceItem } from "./types";
 
 export interface ProductFiltersProps {
+  /** Applied search text; copied into the box again whenever `revision` changes. */
+  q: string;
+  revision: number;
+  onOpenDrawer: () => void;
   onSearch: (q: string) => void;
   onCategoryChange: (categoryId: string) => void;
   onBrandChange: (brandId: string) => void;
@@ -19,6 +23,9 @@ export interface ProductFiltersProps {
 }
 
 export function ProductFilters({
+  q,
+  revision,
+  onOpenDrawer,
   onSearch,
   onCategoryChange,
   onBrandChange,
@@ -29,7 +36,12 @@ export function ProductFilters({
   categoriesStatus,
   brandsStatus,
 }: ProductFiltersProps) {
-  const [inputValue, setInputValue] = useState("");
+  const [inputValue, setInputValue] = useState(q);
+  const [seenRevision, setSeenRevision] = useState(revision);
+  if (revision !== seenRevision) {
+    setSeenRevision(revision);
+    setInputValue(q);
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,6 +136,10 @@ export function ProductFilters({
           />
         )}
       </div>
+
+      <Button type="button" variant="secondary" size="md" onClick={onOpenDrawer}>
+        Lọc
+      </Button>
     </form>
   );
 }

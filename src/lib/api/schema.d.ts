@@ -61,7 +61,7 @@ export interface paths {
         };
         get: operations["GetProducts"];
         put?: never;
-        post?: never;
+        post: operations["CreateProduct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -76,7 +76,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetProductById"];
-        put?: never;
+        put: operations["UpdateProduct"];
         post?: never;
         delete?: never;
         options?: never;
@@ -212,6 +212,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/product-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UploadProductFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProductFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/category-files": {
         parameters: {
             query?: never;
@@ -253,7 +285,7 @@ export interface paths {
         };
         get: operations["GetBrands"];
         put?: never;
-        post?: never;
+        post: operations["CreateBrand"];
         delete?: never;
         options?: never;
         head?: never;
@@ -505,6 +537,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BrandCreateRequest: {
+            name?: null | string;
+        };
         CategoryBlockedItem: {
             /** Format: uuid */
             id: string;
@@ -873,7 +908,8 @@ export interface components {
             /** Format: int64 */
             sellPrice: number | string;
             isActive: boolean;
-            productType: string;
+            /** @enum {string} */
+            productType: "standard" | "serial" | "combo" | "service";
             categoryId: null | string;
             categoryName: null | string;
             brandId: null | string;
@@ -893,6 +929,45 @@ export interface components {
             variants: components["schemas"]["VariantSummaryDto"][];
             createdAt: string;
             updatedAt: string;
+            /** @enum {string} */
+            status: "new" | "selling" | "discontinued";
+            parentCode: null | string;
+            parentName: null | string;
+            /** Format: int64 */
+            purchasePrice: null | number | string;
+            /** Format: int64 */
+            wholesalePrice: null | number | string;
+            /** Format: double */
+            sellMarginPercent: null | number | string;
+            /** Format: double */
+            wholesaleMarginPercent: null | number | string;
+            purchasePriceIncludesVat: boolean;
+            salePriceIncludesVat: boolean;
+            /** Format: int32 */
+            purchaseVatRate: null | number | string;
+            /** Format: int32 */
+            saleVatRate: null | number | string;
+            /** Format: double */
+            lengthCm: null | number | string;
+            /** Format: double */
+            widthCm: null | number | string;
+            /** Format: double */
+            heightCm: null | number | string;
+            /** Format: int64 */
+            weightGrams: null | number | string;
+            imageFileId: null | string;
+            createdByName: null | string;
+        };
+        ProductFileDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            contentType: "image/jpeg" | "image/png" | "image/webp";
+            /** Format: int32 */
+            sizeBytes: number | string;
+        };
+        ProductFileUploadForm: {
+            file?: null | components["schemas"]["IFormFile"];
         };
         ProductListItemDto: {
             id: string;
@@ -900,6 +975,7 @@ export interface components {
             barcode: null | string;
             name: string;
             imageUrl: null | string;
+            imageFileId: null | string;
             unit: string;
             /** Format: int64 */
             costPrice: number | string;
@@ -938,6 +1014,52 @@ export interface components {
             /** Format: int32 */
             totalCount: number | string;
             depotId: null | string;
+        };
+        ProductWriteRequest: {
+            name?: null | string;
+            /** @enum {string} */
+            productType?: "standard" | "serial" | "combo" | "service";
+            code?: null | string;
+            barcode?: null | string;
+            /** @enum {string} */
+            status?: "new" | "selling" | "discontinued";
+            /** Format: uuid */
+            parentId?: null | string;
+            unit?: null | string;
+            /** Format: uuid */
+            categoryId?: null | string;
+            /** Format: uuid */
+            brandId?: null | string;
+            /** Format: uuid */
+            supplierId?: null | string;
+            tags?: null | string[];
+            /** Format: int64 */
+            purchasePrice?: null | number | string;
+            /** Format: int64 */
+            sellPrice?: null | number | string;
+            /** Format: int64 */
+            wholesalePrice?: null | number | string;
+            purchasePriceIncludesVat?: null | boolean;
+            /** Format: int32 */
+            purchaseVatRate?: null | number | string;
+            salePriceIncludesVat?: null | boolean;
+            /** Format: int32 */
+            saleVatRate?: null | number | string;
+            /** Format: double */
+            lengthCm?: null | number | string;
+            /** Format: double */
+            widthCm?: null | number | string;
+            /** Format: double */
+            heightCm?: null | number | string;
+            /** Format: int64 */
+            weightGrams?: null | number | string;
+            /** Format: uuid */
+            imageFileId?: null | string;
+            imageUrl?: null | string;
+            /** Format: int64 */
+            openingStockQuantity?: null | number | string;
+            /** Format: uuid */
+            openingStockDepotId?: null | string;
         };
         ReferenceItemDto: {
             id: string;
@@ -1308,6 +1430,66 @@ export interface operations {
             };
         };
     };
+    CreateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetProductById: {
         parameters: {
             query?: never;
@@ -1344,6 +1526,77 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Internal Server Error */
@@ -1972,6 +2225,117 @@ export interface operations {
             };
         };
     };
+    UploadProductFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ProductFileUploadForm"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductFileDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProductFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     UploadCategoryFile: {
         parameters: {
             query?: never;
@@ -2108,6 +2472,66 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Internal Server Error */

@@ -30,6 +30,7 @@ const makeProduct = (overrides: Partial<ProductListItem> = {}): ProductListItem 
   name: "Áo thun basic",
   barcode: "1234567890",
   imageUrl: null,
+  imageFileId: null,
   unit: "cái",
   costPrice: 150000,
   sellPrice: 299000,
