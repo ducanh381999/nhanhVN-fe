@@ -97,6 +97,16 @@ describe("Empty form and option lists", () => {
 });
 
 describe("Pickers", () => {
+  it.each([
+    ["Thêm danh mục (mở tab mới)", "/products/categories/new"],
+    ["Thêm nhà cung cấp (mở tab mới)", "/products/suppliers/new"],
+  ])("opens '%s' at %s in a new tab (AC-020-30)", (name, href) => {
+    renderWithProviders(<ProductForm />);
+    const link = screen.getByRole("link", { name });
+    expect(link).toHaveAttribute("href", href);
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
   it("narrows by typing and saves the chosen category, brand and supplier (AC-020-27, -28)", async () => {
     api.routes["GET /api/v1/categories"] = () =>
       json({ items: [{ id: "c1", name: "Nước hoa" }, { id: "c2", name: "Son môi" }] });

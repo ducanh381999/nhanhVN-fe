@@ -223,6 +223,30 @@ describe("Detail page", () => {
     expect(labels.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["selling", true, "Đang bán"],
+    ["discontinued", false, "Ngừng bán"],
+  ])("shows the status badge of a %s product (AC-020-41)", async (status, isActive, label) => {
+    routes[`GET /api/v1/products/${ID}`] = () => json({ ...DETAIL, status, isActive });
+    renderWithProviders(<ProductDetailScreen />);
+    await loaded();
+    expect(screen.getByText("Trạng thái:", { selector: "p" })).toHaveTextContent(`Trạng thái: ${label}`);
+  });
+
+  // "Bán" on/off is the list badge (PO accepted it as the switch); it follows `isActive`.
+  it.each([
+    ["new", true, "Đang bán", "Ngừng bán"],
+    ["selling", true, "Đang bán", "Ngừng bán"],
+    ["discontinued", false, "Ngừng bán", "Đang bán"],
+  ])("lists a %s product with the matching 'Bán' badge (AC-020-41)", async (status, isActive, shown, hidden) => {
+    routes["GET /api/v1/products"] = () =>
+      json({ items: [{ ...LIST_ITEM, status, isActive }], page: 1, pageSize: 20, totalCount: 1, depotId: null });
+    renderWithProviders(<ProductListScreen />);
+    const row = (await screen.findByRole("link", { name: "Gucci Flora" })).closest("tr")!;
+    expect(within(row).getByText(shown)).toBeInTheDocument();
+    expect(within(row).queryByText(hidden)).not.toBeInTheDocument();
+  });
+
   it("leaves unset values empty (AC-020-53, -56, -58)", async () => {
     routes[`GET /api/v1/products/${ID}`] = () =>
       json({
