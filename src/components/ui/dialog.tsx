@@ -26,9 +26,14 @@ export interface DialogProps {
 export function Dialog({ title, onClose, dismissable = true, description, children }: DialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   // Radix returns focus only to its own Dialog.Trigger; this Dialog is opened by any control.
-  const [returnFocusTo] = useState<HTMLElement | null>(() =>
-    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
-  );
+  const [opener] = useState<{ element: HTMLElement | null; menuTriggerId: string | null }>(() => {
+    if (typeof document === "undefined") return { element: null, menuTriggerId: null };
+    const element = document.activeElement as HTMLElement | null;
+    // Opened from a menu item: that item unmounts when the menu closes. Radix labels the
+    // menu with its trigger's id, so remember the trigger as the fallback target.
+    const menuTriggerId = element?.closest('[role="menu"]')?.getAttribute("aria-labelledby") ?? null;
+    return { element, menuTriggerId };
+  });
 
   return (
     <DialogRoot open>
@@ -45,7 +50,12 @@ export function Dialog({ title, onClose, dismissable = true, description, childr
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          if (returnFocusTo?.isConnected) returnFocusTo.focus({ preventScroll: true });
+          const target = opener.element?.isConnected
+            ? opener.element
+            : opener.menuTriggerId
+              ? document.getElementById(opener.menuTriggerId)
+              : null;
+          target?.focus({ preventScroll: true });
         }}
         onEscapeKeyDown={(e) => {
           e.preventDefault();

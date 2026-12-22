@@ -56,6 +56,32 @@ describe("Dialog", () => {
     await waitFor(() => expect(opener).toHaveFocus());
   });
 
+  it("returns focus to the menu trigger when opened from a menu item that unmounts (AC-007-19)", async () => {
+    function MenuDialogHost() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Menu trigger={(props) => <button {...props}>Thao tác</button>}>
+            <MenuItem onClick={() => setOpen(true)}>Ngừng</MenuItem>
+          </Menu>
+          {open && (
+            <Dialog title="Xác nhận" onClose={() => setOpen(false)}>
+              <button>Một</button>
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<MenuDialogHost />);
+    const trigger = screen.getByRole("button", { name: "Thao tác" });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Ngừng" }));
+    expect(await screen.findByRole("dialog", { name: "Xác nhận" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("does not close on Escape while not dismissable", async () => {
     const onClose = vi.fn();
     render(<DialogHost onClose={onClose} dismissable={false} />);

@@ -52,7 +52,12 @@ async function openDeactivateDialog(page: Page, trigger: Locator): Promise<Locat
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("menuitem", { name: DEACTIVATE }).focus();
+  const item = page.getByRole("menuitem", { name: DEACTIVATE });
+  // Wait until the item is rendered, visible and stable before focusing it (cold-start race).
+  await expect(item).toBeVisible();
+  await expect(item).toBeEnabled();
+  await item.focus();
+  await expect(item).toBeFocused();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: DEACTIVATE });
   await expect(dialog).toBeVisible();

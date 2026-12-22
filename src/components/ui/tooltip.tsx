@@ -26,18 +26,31 @@ export interface TooltipProps {
 export function Tooltip({ content, placement = "top", children, className = "" }: TooltipProps) {
   const [open, setOpen] = useState(false);
 
+  // One enabled host element (button, a, ...): it is the trigger itself, so the focused
+  // control carries aria-describedby. A disabled element gets no mouse events and a
+  // component may not forward props or a ref, so those keep the wrapper span.
+  const single =
+    React.isValidElement<{ disabled?: boolean }>(children) &&
+    typeof children.type === "string" &&
+    !children.props.disabled;
+
+  // Radix opens on pointer move after a delay; mouse enter/leave opens at once,
+  // as the previous implementation did.
+  const hoverHandlers = {
+    onMouseEnter: () => setOpen(true),
+    onMouseLeave: () => setOpen(false),
+  };
+
   return (
     <TooltipRoot open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
-        <span
-          className={["relative inline-flex", className].filter(Boolean).join(" ")}
-          // Radix opens on pointer move after a delay; mouse enter/leave opens at once,
-          // as the previous implementation did.
-          onMouseEnter={() => setOpen(true)}
-          onMouseLeave={() => setOpen(false)}
-        >
-          {children}
-        </span>
+      <TooltipTrigger asChild {...hoverHandlers}>
+        {single ? (
+          (children as React.ReactElement)
+        ) : (
+          <span className={["relative inline-flex", className].filter(Boolean).join(" ")}>
+            {children}
+          </span>
+        )}
       </TooltipTrigger>
       <TooltipContent
         side={placement}

@@ -29,8 +29,24 @@ describe("Tooltip", () => {
     expect(screen.getByRole("button", { name: "Mục" })).toHaveFocus();
     const tip = await screen.findByRole("tooltip");
     expect(tip).toHaveTextContent("Gợi ý");
-    const wrapper = screen.getByRole("button", { name: "Mục" }).parentElement!;
-    expect(wrapper.getAttribute("aria-describedby")).toBe(tip.id);
+    const button = screen.getByRole("button", { name: "Mục" });
+    expect(button.getAttribute("aria-describedby")).toBe(tip.id);
+    expect(button.parentElement?.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("keeps the wrapper as trigger for a disabled or non-element child", async () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Tooltip content="Gợi ý">
+          <button disabled>Tắt</button>
+        </Tooltip>
+      </TooltipProvider>,
+    );
+    const button = screen.getByRole("button", { name: "Tắt" });
+    expect(button).not.toHaveAttribute("aria-describedby");
+    await userEvent.hover(button.parentElement!);
+    const tip = await screen.findByRole("tooltip");
+    expect(button.parentElement?.getAttribute("aria-describedby")).toBe(tip.id);
   });
 
   it("shows on hover and hides when the pointer leaves", async () => {
