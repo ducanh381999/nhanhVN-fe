@@ -1,73 +1,68 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from "react";
+import React, { useRef, useState } from "react";
+import {
+  Dialog as DialogRoot,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "./primitives/dialog";
 
 export interface DialogProps {
   title: string;
   /** Called on Escape. Not called while `dismissable` is false (for example while saving). */
   onClose: () => void;
   dismissable?: boolean;
+  /** Optional text linked to the dialog with aria-describedby. */
+  description?: string;
   children: React.ReactNode;
 }
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 /**
- * Modal dialog: focus moves in on open, Tab / Shift+Tab stay inside, Escape closes,
- * and focus returns to the opener on unmount.
+ * Modal dialog on Radix: rendered in a portal, the page behind is inert and does not
+ * scroll, focus moves in on open, Tab / Shift+Tab stay inside, Escape closes, and focus
+ * returns to the opener on unmount. A click outside never closes it.
  */
-export function Dialog({ title, onClose, dismissable = true, children }: DialogProps) {
-  const titleId = useId();
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    return () => opener?.focus?.();
-  }, []);
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") {
-      if (dismissable) onClose();
-      return;
-    }
-    if (e.key !== "Tab") return;
-    const panel = ref.current;
-    if (!panel) return;
-    const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (items.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || active === panel)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
+export function Dialog({ title, onClose, dismissable = true, description, children }: DialogProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Radix returns focus only to its own Dialog.Trigger; this Dialog is opened by any control.
+  const [returnFocusTo] = useState<HTMLElement | null>(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+  );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
-        className="w-full max-w-sm rounded bg-white p-5 shadow-lg outline-none"
+    <DialogRoot open>
+      <DialogContent
+        ref={contentRef}
+        overlayClassName="bg-black/40"
+        // Without a description, tell Radix there is none (it warns otherwise).
+        {...(description ? {} : { "aria-describedby": undefined })}
+        onOpenAutoFocus={(e) => {
+          // Keep the existing behaviour: the panel itself takes focus first.
+          e.preventDefault();
+          // The event is dispatched on the panel; fall back to the ref.
+          ((e.currentTarget as HTMLElement | null) ?? contentRef.current)?.focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          if (returnFocusTo?.isConnected) returnFocusTo.focus({ preventScroll: true });
+        }}
+        onEscapeKeyDown={(e) => {
+          e.preventDefault();
+          if (dismissable) onClose();
+        }}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+        className="left-1/2 top-1/2 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded bg-white p-5 shadow-lg"
       >
-        <h3 id={titleId} className="text-base font-semibold text-gray-900">
-          {title}
-        </h3>
+        <DialogTitle asChild>
+          <h3 className="text-base font-semibold text-gray-900">{title}</h3>
+        </DialogTitle>
+        {description && (
+          <DialogDescription className="mt-1 text-sm text-gray-600">{description}</DialogDescription>
+        )}
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </DialogRoot>
   );
 }

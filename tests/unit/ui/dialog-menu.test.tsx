@@ -3,7 +3,7 @@
  * Escape, focus restore). No backend calls.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
@@ -52,7 +52,8 @@ describe("Dialog", () => {
 
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(opener).toHaveFocus();
+    // Radix returns focus on the next tick, so wait for it.
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("does not close on Escape while not dismissable", async () => {
@@ -62,6 +63,34 @@ describe("Dialog", () => {
     await userEvent.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("renders in a portal, makes the page behind inert and does not close on an outside click", async () => {
+    const onClose = vi.fn();
+    const { container } = render(<DialogHost onClose={onClose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Mở" }));
+    const dialog = screen.getByRole("dialog", { name: "Xác nhận" });
+    expect(container.contains(dialog)).toBe(false);
+    // Radix hides the top-level node that holds the page content (here the render container),
+    // not each element inside it.
+    expect(container).toHaveAttribute("aria-hidden", "true");
+    expect(document.body.style.pointerEvents).toBe("none");
+
+    // Body has pointer-events: none under the modal; a real outside click lands on the overlay.
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+    expect(overlay).toBeInstanceOf(HTMLElement);
+    await userEvent.click(overlay as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("links the optional description with aria-describedby", async () => {
+    render(
+      <Dialog title="Xóa" description="Không thể hoàn tác." onClose={vi.fn()}>
+        <button>OK</button>
+      </Dialog>,
+    );
+    expect(screen.getByRole("dialog", { name: "Xóa", description: "Không thể hoàn tác." })).toBeInTheDocument();
   });
 });
 
@@ -115,6 +144,29 @@ describe("Menu", () => {
     expect(onThird).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(trigger).toHaveFocus();
+  });
+
+  it("renders the panel in a portal outside the opener's container", async () => {
+    const { container } = render(<MenuHost />);
+    await userEvent.click(screen.getByRole("button", { name: "Thao tác" }));
+    expect(container.contains(screen.getByRole("menu"))).toBe(false);
+  });
+
+  it("moves between link items (role=menuitem) and Radix items with the arrow keys", async () => {
+    render(
+      <Menu trigger={(props) => <button {...props}>Thao tác</button>}>
+        <a href="/sua" role="menuitem" tabIndex={-1}>Sửa</a>
+        <MenuItem>Xóa</MenuItem>
+      </Menu>,
+    );
+    const trigger = screen.getByRole("button", { name: "Thao tác" });
+    trigger.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Sửa" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Xóa" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Sửa" })).toHaveFocus();
   });
 
   it("closes on Tab", async () => {
