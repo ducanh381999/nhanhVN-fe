@@ -1,20 +1,19 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./primitives/dropdown-menu";
 
-interface MenuContextValue {
-  /** Close the menu and return focus to the trigger. */
-  close: () => void;
-}
-const MenuContext = createContext<MenuContextValue | null>(null);
-
+/**
+ * Props to spread onto the trigger button. Radix adds the ref, aria-haspopup,
+ * aria-expanded and the open/close handlers to the same element.
+ */
 export interface MenuTriggerProps {
-  ref: React.RefObject<HTMLButtonElement | null>;
   type: "button";
-  "aria-haspopup": "menu";
-  "aria-expanded": boolean;
-  onClick: () => void;
-  onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
 }
 
 export interface MenuProps {
@@ -25,42 +24,43 @@ export interface MenuProps {
   children: React.ReactNode;
 }
 
-const ITEM_SELECTOR = '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])';
+const ITEM_SELECTOR = '[role="menuitem"]:not([data-disabled]):not([aria-disabled="true"])';
 
 /**
- * Popup action menu. Arrow Up/Down, Home and End move between items, Escape closes and
- * returns focus to the trigger, Tab closes, an outside click closes. Opening with the
- * keyboard (Enter, Space, Arrow Down) focuses the first enabled item.
+ * Popup action menu on Radix: rendered in a portal and placed away from the viewport
+ * edges. Arrow Up/Down, Home and End move between items, Escape closes and returns focus
+ * to the trigger, Tab closes, an outside click closes. Opening with the keyboard (Enter,
+ * Space, Arrow Down) focuses the first enabled item.
  */
 export function Menu({ trigger, panelClassName = "w-44", children }: MenuProps) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  // Set by the ref callback once the panel is mounted; the effect below then moves focus.
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  // Inside a modal dialog the page behind (body) is inert, so the panel is portaled into
+  // that dialog instead of body; otherwise into body.
+  const [container, setContainer] = useState<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
-  // Move focus into the panel on open: the first enabled item, else the panel itself.
-  useEffect(() => {
-    if (!open) return;
-    const first = panelRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR);
-    (first ?? panelRef.current)?.focus();
-  }, [open]);
-
-  function close() {
-    setOpen(false);
-    triggerRef.current?.focus();
+  function onOpenChange(next: boolean) {
+    if (next) setContainer(wrapperRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null);
+    setOpen(next);
   }
 
-  function onPanelKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? []);
+  // Radix 2.3.1 offers no open-focus prop on the menu content, so keep the existing
+  // behaviour here: opening (mouse or keyboard) focuses the first enabled item, else the panel.
+  useEffect(() => {
+    if (!panel) return;
+    const first = panel.querySelector<HTMLElement>(ITEM_SELECTOR);
+    (first ?? panel).focus({ preventScroll: true });
+  }, [panel]);
+
+  // Links used as items (role="menuitem" on a Link) are not Radix items, so Radix does not
+  // move focus to them. When any exist, handle the navigation keys over all menu items.
+  function onKeyDownCapture(e: React.KeyboardEvent<HTMLDivElement>) {
+    const panel = e.currentTarget;
+    if (!panel.querySelector('[role="menuitem"]:not([data-radix-collection-item])')) return;
+    const items = Array.from(panel.querySelectorAll<HTMLElement>(ITEM_SELECTOR));
+    if (items.length === 0) return;
     const index = items.indexOf(document.activeElement as HTMLElement);
     let next: HTMLElement | undefined;
     switch (e.key) {
@@ -76,78 +76,58 @@ export function Menu({ trigger, panelClassName = "w-44", children }: MenuProps) 
       case "End":
         next = items[items.length - 1];
         break;
-      case "Escape":
-        e.preventDefault();
-        close();
-        return;
-      case "Tab":
-        setOpen(false);
-        return;
       default:
         return;
     }
     e.preventDefault();
+    e.stopPropagation();
     next?.focus();
   }
 
-  const triggerProps: MenuTriggerProps = {
-    ref: triggerRef,
-    type: "button",
-    "aria-haspopup": "menu",
-    "aria-expanded": open,
-    onClick: () => setOpen((o) => !o),
-    onKeyDown: (e) => {
-      if (e.key === "Escape") setOpen(false);
-      else if (e.key === "ArrowDown" && !open) {
-        e.preventDefault();
-        setOpen(true);
-      }
-    },
-  };
-
   return (
-    <MenuContext.Provider value={{ close }}>
-      <div ref={rootRef} className="relative inline-block text-left">
-        {trigger(triggerProps)}
-        {open && (
-          <div
-            ref={panelRef}
-            role="menu"
-            tabIndex={-1}
-            onKeyDown={onPanelKeyDown}
-            className={`absolute right-0 z-20 mt-1 rounded border border-gray-200 bg-white py-1 shadow-md outline-none ${panelClassName}`}
-          >
-            {children}
-          </div>
-        )}
+    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
+      <div ref={wrapperRef} className="relative inline-block text-left">
+        <DropdownMenuTrigger asChild>{trigger({ type: "button" })}</DropdownMenuTrigger>
       </div>
-    </MenuContext.Provider>
+      <DropdownMenuContent
+        ref={setPanel}
+        container={container}
+        align="end"
+        loop
+        onKeyDownCapture={onKeyDownCapture}
+        onKeyDown={(e) => {
+          if (e.key === "Tab") setOpen(false);
+        }}
+        className={`z-20 rounded border border-gray-200 bg-white py-1 shadow-md ${panelClassName}`}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 const ITEM_CLASS =
-  "block w-full px-3 py-2 text-left text-sm hover:bg-gray-100 focus-visible:bg-gray-100 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent";
+  "block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-gray-100 focus-visible:bg-gray-100 focus-visible:outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-gray-400 data-[disabled]:hover:bg-transparent data-[highlighted]:bg-gray-100";
 
-export interface MenuItemProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "role" | "type"> {
+export interface MenuItemProps
+  extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuItem>, "asChild" | "role"> {
   className?: string;
 }
 
-/** Menu action. Closes the menu (focus back to the trigger) before running onClick. */
-export function MenuItem({ onClick, className = "", ...rest }: MenuItemProps) {
-  const ctx = useContext(MenuContext);
-  if (!ctx) throw new Error("MenuItem must be used within Menu");
+/** Menu action. Runs onClick, then Radix closes the menu and returns focus to the trigger. */
+export function MenuItem({ className = "", children, disabled, ...rest }: MenuItemProps) {
+  // A real <button disabled> keeps the native disabled state (toBeDisabled, no clicks).
   return (
-    <button
+    <DropdownMenuItem
       {...rest}
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
+      asChild
+      disabled={disabled}
       className={`${ITEM_CLASS} ${className || "text-gray-800"}`}
-      onClick={(e) => {
-        ctx.close();
-        onClick?.(e);
-      }}
-    />
+    >
+      <button type="button" disabled={disabled}>
+        {children}
+      </button>
+    </DropdownMenuItem>
   );
 }
 

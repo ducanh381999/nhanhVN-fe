@@ -12,6 +12,7 @@ import { AuthGuard } from "@/features/auth/AuthGuard";
 import { DepotFilterProvider } from "@/features/depot-filter/DepotFilterProvider";
 import { TopBar } from "@/components/layout/top-bar";
 import { Sidebar } from "@/components/layout/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function ProtectedLayout({
   children,
@@ -21,9 +22,11 @@ export default function ProtectedLayout({
   return (
     <AuthGuard>
       <DepotFilterProvider>
-        <TopBar />
-        <Sidebar />
-        <main className="flex-1 overflow-auto">{children}</main>
+        <TooltipProvider>
+          <TopBar />
+          <Sidebar />
+          <main className="flex-1 overflow-auto">{children}</main>
+        </TooltipProvider>
       </DepotFilterProvider>
     </AuthGuard>
   );
