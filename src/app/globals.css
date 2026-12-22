@@ -1,25 +1,209 @@
 @import "tailwindcss";
 
 /**
- * Design tokens — Tailwind v4 CSS-first configuration.
- * Extends the default theme with nhanhVN brand colours, typography, and
- * border-radius scale.  Using @theme instead of tailwind.config.ts because
- * the project uses @tailwindcss/postcss (v4 CSS-first).
+ * Design tokens — the one place for colour, type, radius, shadow, motion, layer and row-height
+ * values (REQ-007 AC-007-6, AC-007-16; technical-design section 23.4; design-direction section 3).
+ * Tailwind v4 CSS-first. Light mode only (ADR-027 D-3); dark values are documented, not shipped.
+ *
+ * Layout of this file:
+ *   1. :root          raw values (the contrast test reads this block and the @theme blocks)
+ *   2. @theme inline  semantic aliases -> bg-surface-card, text-text-2, border-line, ring-ring ...
+ *   3. @theme         scalar tokens (type, radius, shadow, spacing, easing, scale ramps)
+ *   4. @layer base    page defaults and the focus-ring fallback
+ *   5. reduced motion
+ *
+ * Values marked "measured" were darkened from the first proposal of the design direction so that
+ * the pairs in tests/unit/ui/token-contrast.test.ts reach 4.5:1 text / 3:1 UI (design-direction P-12).
  */
-@theme {
-  /* Primary (blue) colour scale — ASSUMPTION: Tailwind blue-500 (#3b82f6) as placeholder; no PO colour spec published yet */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+:root {
+  /* Surfaces (graphite, very low saturation) */
+  --surface-page: #f6f6f7;
+  --surface-chrome: #ffffff;
+  --surface-card: #ffffff;
+  --surface-raised: #efeff1;
 
-  /* Semantic colours */
+  /* Lines. --line is a decorative hairline; --line-strong is a control border (3:1 against its surface). */
+  --line: rgb(24 24 27 / 0.1);
+  --line-strong: rgb(24 24 27 / 0.55); /* measured: the proposed 24% gave about 1.7:1 */
+
+  /* Text roles */
+  --text: #18181b;
+  --text-2: #52525b;
+  --text-3: #63636c; /* measured: the proposed #71717a fell under 4.5:1 on the page and raised surfaces */
+
+  /* Accent: option A teal (PO decision P-1) */
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-ink: #115e59; /* accent as text on a tinted surface */
+  --accent-text: #ffffff; /* text on an accent fill */
+  --accent-subtle: rgb(15 118 110 / 0.08);
+  --ring: #0f766e;
+
+  /* Semantic text, icon and fill colours, and their tints (always paired with an icon or words) */
+  --success: #166534; /* measured: #15803d on its 10% tint gave 4.4:1 */
+  --success-tint: rgb(22 101 52 / 0.1);
+  --warning: #92400e; /* measured: #b45309 on its 10% tint gave 4.4:1 */
+  --warning-tint: rgb(146 64 14 / 0.1);
+  --danger: #b91c1c;
+  --danger-tint: rgb(185 28 28 / 0.1);
+
+  /* Modal backdrop */
+  --scrim: rgb(24 24 27 / 0.4);
+
+  /* Stacking layers: dropdown < nav < menu < modal < tooltip (F-164) */
+  --layer-dropdown: 30;
+  --layer-nav: 40;
+  --layer-menu: 45;
+  --layer-modal: 50;
+  --layer-tooltip: 60;
+
+  /* Durations (design-direction section 3.9) */
+  --dur-hover: 120ms;
+  --dur-pop: 180ms;
+  --dur-panel: 240ms;
+}
+
+@theme inline {
+  --color-surface-page: var(--surface-page);
+  --color-surface-chrome: var(--surface-chrome);
+  --color-surface-card: var(--surface-card);
+  --color-surface-raised: var(--surface-raised);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+
+  --color-scrim: var(--scrim);
+
+  /* IBM Plex, self-hosted through next/font/local (src/app/fonts/fonts.ts). Codes and figures use font-mono. */
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* Motion: enter and exit keyframes for Radix data-[state] selectors. Removed under reduced motion below. */
+  --animate-fade-in: fade-in var(--dur-panel) var(--ease-ui) both;
+  --animate-fade-out: fade-out var(--dur-panel) var(--ease-ui) both;
+  --animate-tip-in: fade-in var(--dur-pop) var(--ease-ui) both;
+  --animate-tip-out: fade-out var(--dur-pop) var(--ease-ui) both;
+  --animate-menu-in: menu-in var(--dur-pop) var(--ease-ui) both;
+  --animate-menu-out: menu-out var(--dur-pop) var(--ease-ui) both;
+  --animate-dialog-in: dialog-in var(--dur-panel) var(--ease-ui) both;
+  --animate-dialog-out: dialog-out var(--dur-panel) var(--ease-ui) both;
+  --animate-drawer-in: drawer-in var(--dur-panel) var(--ease-ui) both;
+  --animate-drawer-out: drawer-out var(--dur-panel) var(--ease-ui) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes menu-out {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes dialog-out {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes drawer-out {
+    from {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+  }
+}
+
+@theme {
+  /*
+   * Interim accent ramp (AC-007-17): the placeholder blue primary-* is replaced in place by the
+   * approved teal so every existing primary-* consumer takes the accent at once. 600 and 700 reach
+   * 4.5:1 on white. New code uses the semantic names (accent, ring). Removed by T-271 when unused.
+   */
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-200: #99f6e4;
+  --color-primary-300: #5eead4;
+  --color-primary-400: #2dd4bf;
+  --color-primary-500: #0d9488;
+  --color-primary-600: #0f766e;
+  --color-primary-700: #115e59;
+  --color-primary-800: #134e4a;
+  --color-primary-900: #0f3d3a;
+
+  /* Semantic scales (kept: existing consumers) */
   --color-success-50: #f0fdf4;
   --color-success-100: #dcfce7;
   --color-success-500: #22c55e;
@@ -32,25 +216,93 @@
   --color-warning-700: #b45309;
   --color-warning-900: #78350f;
 
+  /* Danger: steps 200, 300, 600 and 800 were used in 42 lines but never defined (technical-design 23.1). Interim until T-271. */
   --color-danger-50: #fff1f2;
   --color-danger-100: #ffe4e6;
+  --color-danger-200: #fecaca;
+  --color-danger-300: #fca5a5;
   --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
   --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
   --color-danger-900: #7f1d1d;
 
-  /* Typography */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* Type scale: overrides Tailwind's defaults in place so one scale exists (ADR-027 D-2) */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 28px;
+  --text-3xl--line-height: 32px;
 
-  /* Border radius */
+  /* Radius. The older steps stay for screens not yet refreshed. */
   --radius-sm: 0.25rem;
   --radius: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
   --radius-full: 9999px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
 
-  /* Breakpoints — desktop-first at 1280px+ (Q2 PO decision) */
+  /* Elevation (neutral shadows only) */
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
+  --shadow-modal: 0 12px 32px rgb(0 0 0 / 0.1);
+
+  /* Density: table row and control height 36, compact 32 */
+  --spacing-row: 36px;
+  --spacing-row-compact: 32px;
+
+  /* Breakpoints: desktop-first at 1280px+ (Q2 PO decision) */
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
   --breakpoint-2xl: 1536px;
+}
+
+/* Easing: static so the variable is always emitted; the animate-* tokens above read it. */
+@theme static {
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  body {
+    background-color: var(--surface-page);
+    color: var(--text);
+  }
+
+  /*
+   * Focus fallback (AC-007-28, F-3): every tab stop shows an indicator, including plain native
+   * inputs. Zero specificity so a component's own ring (outline-none + ring-ring) wins.
+   */
+  :where(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Selected table row: 2px accent bar at the row start (the Table family sets data-selected). */
+  tr[data-selected="true"] > :first-child {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+}
+
+/*
+ * Reduced motion (AC-007-28): no transform animation, no transition time, for every element
+ * except an essential loading spinner (data-essential-motion). Unlayered and !important so it
+ * also wins over Radix and utility animations.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *:not([data-essential-motion]),
+  *:not([data-essential-motion])::before,
+  *:not([data-essential-motion])::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }

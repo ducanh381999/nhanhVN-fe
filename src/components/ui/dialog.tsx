@@ -18,12 +18,25 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
+const OVERLAY_CLASS =
+  "bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out";
+
+const DIALOG_CLASS =
+  "left-1/2 top-1/2 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line bg-surface-card p-5 shadow-modal " +
+  "data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out";
+
 /**
- * Modal dialog on Radix: rendered in a portal, the page behind is inert and does not
- * scroll, focus moves in on open, Tab / Shift+Tab stay inside, Escape closes, and focus
- * returns to the opener on unmount. A click outside never closes it.
+ * Shared modal surface of Dialog and Drawer (not a public component): the Radix behaviour
+ * and the focus handling live here once, the position and look come from `contentClassName`.
  */
-export function Dialog({ title, onClose, dismissable = true, description, children }: DialogProps) {
+export function ModalSurface({
+  title,
+  onClose,
+  dismissable = true,
+  description,
+  children,
+  contentClassName,
+}: DialogProps & { contentClassName: string }) {
   const contentRef = useRef<HTMLDivElement>(null);
   // Radix returns focus only to its own Dialog.Trigger; this Dialog is opened by any control.
   const [opener] = useState<{ element: HTMLElement | null; menuTriggerId: string | null }>(() => {
@@ -39,7 +52,7 @@ export function Dialog({ title, onClose, dismissable = true, description, childr
     <DialogRoot open>
       <DialogContent
         ref={contentRef}
-        overlayClassName="bg-black/40"
+        overlayClassName={OVERLAY_CLASS}
         // Without a description, tell Radix there is none (it warns otherwise).
         {...(description ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={(e) => {
@@ -63,16 +76,25 @@ export function Dialog({ title, onClose, dismissable = true, description, childr
         }}
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
-        className="left-1/2 top-1/2 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded bg-white p-5 shadow-lg"
+        className={contentClassName}
       >
         <DialogTitle asChild>
-          <h3 className="text-base font-semibold text-gray-900">{title}</h3>
+          <h3 className="text-lg font-medium text-text">{title}</h3>
         </DialogTitle>
         {description && (
-          <DialogDescription className="mt-1 text-sm text-gray-600">{description}</DialogDescription>
+          <DialogDescription className="mt-1 text-sm text-text-2">{description}</DialogDescription>
         )}
         {children}
       </DialogContent>
     </DialogRoot>
   );
+}
+
+/**
+ * Modal dialog on Radix: rendered in a portal, the page behind is inert and does not
+ * scroll, focus moves in on open, Tab / Shift+Tab stay inside, Escape closes, and focus
+ * returns to the opener on unmount. A click outside never closes it.
+ */
+export function Dialog(props: DialogProps) {
+  return <ModalSurface {...props} contentClassName={DIALOG_CLASS} />;
 }

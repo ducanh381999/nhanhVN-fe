@@ -1,4 +1,5 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 
 export interface BadgeProps {
   variant?: "default" | "success" | "warning" | "error" | "info";
@@ -9,24 +10,24 @@ export interface BadgeProps {
 }
 
 const variantClasses: Record<NonNullable<BadgeProps["variant"]>, string> = {
-  default: "bg-gray-100 text-gray-700",
-  success: "bg-success-100 text-success-700",
-  warning: "bg-warning-100 text-warning-700",
-  error: "bg-danger-100 text-danger-700",
-  info: "bg-primary-100 text-primary-700",
+  default: "bg-surface-raised text-text-2",
+  success: "bg-success-tint text-success",
+  warning: "bg-warning-tint text-warning",
+  error: "bg-danger-tint text-danger",
+  info: "bg-accent-subtle text-accent-ink",
 };
 
 const dotColors: Record<NonNullable<BadgeProps["variant"]>, string> = {
-  default: "bg-gray-500",
-  success: "bg-success-500",
-  warning: "bg-warning-500",
-  error: "bg-danger-500",
-  info: "bg-primary-500",
+  default: "bg-text-3",
+  success: "bg-success",
+  warning: "bg-warning",
+  error: "bg-danger",
+  info: "bg-accent",
 };
 
 const sizeClasses: Record<NonNullable<BadgeProps["size"]>, string> = {
-  sm: "px-1.5 py-0.5 text-xs",
-  md: "px-2 py-0.5 text-sm",
+  sm: "px-2 py-0.5 text-xs",
+  md: "px-2 py-1 text-sm",
 };
 
 export function Badge({
@@ -38,19 +39,17 @@ export function Badge({
 }: BadgeProps) {
   return (
     <span
-      className={[
-        "inline-flex items-center gap-1 rounded-full font-medium",
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm font-medium",
         variantClasses[variant],
         sizeClasses[size],
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
       {dot && (
         <span
           aria-hidden="true"
-          className={["h-1.5 w-1.5 rounded-full", dotColors[variant]].join(" ")}
+          className={cn("size-2 rounded-full", dotColors[variant])}
         />
       )}
       {children}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -98,7 +99,12 @@ export function Menu({ trigger, panelClassName = "w-44", children }: MenuProps) 
         onKeyDown={(e) => {
           if (e.key === "Tab") setOpen(false);
         }}
-        className={`z-20 rounded border border-gray-200 bg-white py-1 shadow-md ${panelClassName}`}
+        // Stacking comes from the primitive (--layer-menu: above the nav bar, below modals; F-164).
+        className={cn(
+          "rounded-control border border-line bg-surface-card p-1 shadow-float",
+          "data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out",
+          panelClassName,
+        )}
       >
         {children}
       </DropdownMenuContent>
@@ -107,7 +113,7 @@ export function Menu({ trigger, panelClassName = "w-44", children }: MenuProps) 
 }
 
 const ITEM_CLASS =
-  "block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-gray-100 focus-visible:bg-gray-100 focus-visible:outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-gray-400 data-[disabled]:hover:bg-transparent data-[highlighted]:bg-gray-100";
+  "block w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-base text-text hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-text-3 data-[disabled]:hover:bg-transparent data-[highlighted]:bg-surface-raised";
 
 export interface MenuItemProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuItem>, "asChild" | "role"> {
@@ -122,7 +128,7 @@ export function MenuItem({ className = "", children, disabled, ...rest }: MenuIt
       {...rest}
       asChild
       disabled={disabled}
-      className={`${ITEM_CLASS} ${className || "text-gray-800"}`}
+      className={cn(ITEM_CLASS, className)}
     >
       <button type="button" disabled={disabled}>
         {children}
@@ -132,4 +138,4 @@ export function MenuItem({ className = "", children, disabled, ...rest }: MenuIt
 }
 
 /** Classes for a link used as a menu item: add role="menuitem" and tabIndex={-1} to it. */
-export const MENU_ITEM_CLASS = `${ITEM_CLASS} text-gray-800`;
+export const MENU_ITEM_CLASS = ITEM_CLASS;

@@ -1,4 +1,5 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 
 export interface AvatarProps {
   name: string;
@@ -8,9 +9,9 @@ export interface AvatarProps {
 }
 
 const sizeClasses: Record<NonNullable<AvatarProps["size"]>, string> = {
-  sm: "h-6 w-6 text-xs",
-  md: "h-8 w-8 text-sm",
-  lg: "h-10 w-10 text-base",
+  sm: "size-6 text-xs",
+  md: "size-8 text-sm",
+  lg: "size-10 text-base",
 };
 
 function getInitials(name: string): string {
@@ -26,20 +27,18 @@ export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) 
   return (
     <span
       aria-label={name}
-      className={[
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-primary-100 font-semibold text-primary-700 select-none",
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-accent-subtle font-medium text-accent-ink select-none",
         sizeClasses[size],
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}
           alt={name}
-          className="h-full w-full rounded-full object-cover"
+          className="size-full rounded-full object-cover"
         />
       ) : (
         <span aria-hidden="true">{getInitials(name)}</span>

@@ -42,7 +42,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         collisionPadding={8}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto",
+          "z-(--layer-menu) max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto",
           className,
         )}
         {...props}

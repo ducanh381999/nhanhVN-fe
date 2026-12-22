@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useRef, useEffect } from "react";
+import { cn } from "@/lib/utils";
 
 export interface CheckboxProps {
   checked: boolean;
@@ -31,15 +32,11 @@ export function Checkbox({
   return (
     <label
       htmlFor={id}
-      className={[
+      className={cn(
         "inline-flex items-center gap-2 select-none",
-        disabled
-          ? "cursor-not-allowed text-gray-400"
-          : "cursor-pointer text-gray-700",
+        disabled ? "cursor-not-allowed text-text-3" : "cursor-pointer text-text-2",
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
       <input
         ref={ref}
@@ -48,13 +45,9 @@ export function Checkbox({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className={[
-          "h-4 w-4 rounded border-gray-300 text-primary-600",
-          "focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1",
-          "disabled:cursor-not-allowed disabled:opacity-50",
-        ].join(" ")}
+        className="size-4 rounded-sm border-line-strong accent-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
       />
-      {label && <span className="text-sm">{label}</span>}
+      {label && <span className="text-base">{label}</span>}
     </label>
   );
 }

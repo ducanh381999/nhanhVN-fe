@@ -49,6 +49,29 @@ describe("Tooltip", () => {
     expect(button.parentElement?.getAttribute("aria-describedby")).toBe(tip.id);
   });
 
+  it("applies className to the single child element, as it does to the wrapper span (F-166)", () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Tooltip content="Gợi ý" className="ml-2">
+          <button className="px-3">Mục</button>
+        </Tooltip>
+      </TooltipProvider>,
+    );
+    const button = screen.getByRole("button", { name: "Mục" });
+    expect(button).toHaveClass("ml-2", "px-3");
+  });
+
+  it("applies className to the wrapper span when the child is disabled", () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Tooltip content="Gợi ý" className="ml-2">
+          <button disabled>Tắt</button>
+        </Tooltip>
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Tắt" }).parentElement).toHaveClass("ml-2");
+  });
+
   it("shows on hover and hides when the pointer leaves", async () => {
     render(<Host />);
     const button = screen.getByRole("button", { name: "Mục" });
