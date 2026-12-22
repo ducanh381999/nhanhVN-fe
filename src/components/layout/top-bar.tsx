@@ -1,9 +1,12 @@
 "use client";
 
 /**
- * TopBar — the horizontal header bar rendered by (protected)/layout.tsx inside
- * DepotFilterProvider.
- * Shows: brand (left) | StoreSelector + Avatar + username + logout (right).
+ * TopBar — the header bar rendered by (protected)/layout.tsx inside DepotFilterProvider.
+ * Shows: brand | StoreSelector | Avatar + username + logout.
+ *
+ * Layout (design-direction section 4): 56 px high from 640 px up, on the chrome surface with a
+ * hairline below. Below 640 px the bar wraps: brand and user on the first row, the store
+ * selector on its own full-width row, so nothing scrolls the page sideways (F-2).
  *
  * Uses useDepotFilter() for the store selector. Always called inside
  * DepotFilterProvider (layout.tsx ensures this); throws if not.
@@ -14,9 +17,9 @@ import React from "react";
 import { useCurrentUser } from "@/features/auth/useCurrentUser";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { Avatar } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 import { StoreSelector } from "./store-selector";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
-import { Tooltip } from "@/components/ui/tooltip";
 
 export interface TopBarProps {
   className?: string;
@@ -44,61 +47,49 @@ export function TopBar({ className = "" }: TopBarProps) {
 
   return (
     <header
-      className={[
-        "flex h-14 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 gap-4",
+      className={cn(
+        "flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface-chrome px-4 py-2 sm:px-6",
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
-      {/* Left: brand */}
-      <div className="flex items-center min-w-0">
-        <span className="text-base font-bold text-primary-600">nhanhVN</span>
-      </div>
+      {/* Brand: the product name in the main family, no mark */}
+      <span className="mr-auto min-w-0 truncate text-lg font-medium text-text">nhanhVN</span>
 
-      {/* Right: store selector + user info */}
-      <div className="flex shrink-0 items-center gap-4">
-        {hasDepotError ? (
-          <Tooltip content="Không tải được danh sách cửa hàng">
-            <StoreSelector
-              value={selectorValue}
-              options={selectorOptions}
-              onChange={handleStoreChange}
-              disabled={false}
-            />
-          </Tooltip>
-        ) : (
-          <StoreSelector
-            value={selectorValue}
-            options={selectorOptions}
-            onChange={handleStoreChange}
-            disabled={depotStatus === "loading"}
-          />
-        )}
+      {/* Store selector: its own row below 640 px, in line from there */}
+      <StoreSelector
+        value={selectorValue}
+        options={selectorOptions}
+        onChange={handleStoreChange}
+        disabled={depotStatus === "loading"}
+        hint={hasDepotError ? "Không tải được danh sách cửa hàng" : undefined}
+        className="order-last w-full sm:order-none sm:w-48"
+      />
 
-        {userLoading ? (
-          <span
-            role="status"
-            aria-label="Đang tải người dùng"
-            className="text-sm text-gray-400"
-          >
-            …
-          </span>
-        ) : user ? (
-          <div className="flex items-center gap-2">
+      {userLoading ? (
+        <span
+          role="status"
+          aria-label="Đang tải người dùng"
+          className="text-sm text-text-3"
+        >
+          …
+        </span>
+      ) : user ? (
+        <div className="flex items-center gap-2">
+          {/* Decorative: the name is rendered as text next to it (F-1) */}
+          <span aria-hidden="true" className="inline-flex">
             <Avatar name={user.username} size="sm" />
-            <span className="hidden text-sm text-gray-700 xl:block">
-              {user.username}
-            </span>
-            <LogoutButton />
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-400">–</span>
-            <LogoutButton />
-          </div>
-        )}
-      </div>
+          </span>
+          <span className="sr-only text-sm text-text-2 xl:not-sr-only">
+            {user.username}
+          </span>
+          <LogoutButton />
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-text-3">–</span>
+          <LogoutButton />
+        </div>
+      )}
     </header>
   );
 }

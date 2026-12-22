@@ -90,3 +90,35 @@ Pass order follows Unslop: spacing, colour, icons, copy, type, layout, details, 
 | O-3 | Unused `checkbox`, `toggle`, `tag`, `icon-button` stay as debt (ADR-026) | tech-lead |
 | O-4 | Type scale and `body` background reach unrefreshed screens now; responsive and axe over every route, and the PO look review, are open | Orchestrator, tester |
 | O-5 | Browser and run evidence for everything marked NOT VERIFIED | Orchestrator |
+
+## 3. Shell (`src/components/layout/`, T-254, HO-195)
+
+Direction: design-direction v1 section 4 (quiet chrome, active item = raised surface plus hairline, open dropdown at elevation 2, top bar 56). Passes in Unslop order. From code only: no screenshot and no browser run by the author, so every visual result is NOT VERIFIED until the Orchestrator's e2e run and the PO look review.
+
+| # | Item | Result | Resolution | Status |
+|---|---|---|---|---|
+| S-1 | Spacing | Top bar `min-h-14` (56), `py-2`, `gap-x-4`; menu row 40 (`py-1` around 32 px items), items `h-row-compact`, 4 px between, dropdown rows 32 high and 2 apart; page container 24 edge (16 below 640), `gap-4` | Done; no one-off value, no arbitrary class | CONFIRMED by reading |
+| S-2 | Colour | `bg-surface-chrome`, `border-line`, `text-text`, `text-text-2`, `text-text-3`; no `gray-*`, `primary-*`, `green-*`, hex or `bg-white` left in the layout files except `store-selector` options (native) | Done | CONFIRMED by search of the layout folder |
+| S-3 | Accent use | The accent appears only as the focus ring and the dropdown action button (`buttonClasses("primary","sm")`, was a hand-built green link). The active menu item is not tinted | Done (tell 3) | CONFIRMED |
+| S-4 | Icons | `ChevronDown` replaces the `▾` glyph in the store selector (AC-007-9) and the hand-drawn SVG chevrons in the menu; `Plus` replaces the `+ ` prefix of the action; `ChevronRight` replaces the `/` breadcrumb glyph. 16 px, stroke 1.5, `text-text-3`, `aria-hidden` | Done (tell 2) | CONFIRMED |
+| S-5 | Copy | No wording, route or `nav-config.ts` change (AC-007-24). The action keeps its label; only the glyph prefix is gone | Done | CONFIRMED |
+| S-6 | Type | Brand: 16 / 500, `text-text` (was bold blue, tell 4). Menu items 14 / 400; page title 24 / 500; no bold, no uppercase | Done | CONFIRMED |
+| S-7 | Layout | Real app proportions kept; content capped at 1600 (`max-w-400`), left-aligned. Top bar wraps below 640: selector takes its own row, so nothing scrolls the page sideways. Dropdown spans the bar width below 640 and hangs under its trigger from 640; flyouts open in the flow below 640 | Done | CONFIRMED by reading; width checks NOT VERIFIED (shell.spec.ts) |
+| S-8 | Details | Control and panel radius 8 (`rounded-control`), menu rows 4 (`rounded-sm`), elevation 2 for the dropdown (`shadow-float`, hairline), hover and focus-visible states in the palette, ring from `--ring` | Done | CONFIRMED |
+| S-9 | Motion | Named transitions only (`transition-colors`, `--dur-hover`, `ease-ui`); no `transition-all`, no loop. Reduced motion handled by the global rule | Done | CONFIRMED by reading; `expectNoMotion` NOT VERIFIED |
+| S-10 | Layers (O-2, F-164) | `z-40` becomes `z-(--layer-nav)`, `z-50` becomes `z-(--layer-dropdown)` (local to the bar). Nav bar 40 < row menu 45 < modal 50 | Done | CONFIRMED by reading; computed value checked in shell.spec.ts, NOT VERIFIED |
+| S-11 | F-1: axe `aria-prohibited-attr` on `.rounded-full` | Cause: `Avatar` renders a `span` with `aria-label` and no role. `Avatar` is in `ui/` (out of scope), so the top bar wraps it in `aria-hidden` (it is decoration) and the username is always in the text (`sr-only` below 1280, visible from 1280) | Fixed in the shell. Recommended for the T-253 owner: give `Avatar` `role="img"` when it carries the label, so other users are safe | Fixed; axe run NOT VERIFIED |
+| S-12 | F-2: 98 px overflow at 360 | Cause (from code): fixed 192 px selector plus brand plus avatar plus logout on one non-wrapping row. Fixed by wrapping (S-7); `min-w-0` on the page container. The measured source of the overflow was not reproduced by the author | Fixed by design; the width run is the evidence, NOT VERIFIED | NOT VERIFIED |
+| S-13 | F-161: tooltip host | `StoreSelector` takes a `hint` prop and puts the `Tooltip` inside itself, so the `<select>` is the single host-element child and the trigger; `aria-describedby` is on the focused select. Same tooltip text | Fixed; unit test updated | NOT VERIFIED in a browser |
+| S-14 | Logout button | `features/auth/LogoutButton.tsx` still uses `gray-600`, `rounded`, `focus:ring-gray-500`; it is outside this task's files | Open: T-255 or the auth module task | open |
+| S-15 | Visuals | No image, gradient, glow, emoji or decoration added | n/a | CONFIRMED |
+
+### Open findings (shell)
+
+| # | Finding | Owner |
+|---|---|---|
+| O-6 | `LogoutButton` (S-14) is not on tokens | auth module task |
+| O-7 | `Avatar` should carry `role="img"` with its label (S-11) | tech-lead to route to the T-253 owner |
+| O-8 | PO look review of the shell (top bar, menu, dropdown) and the e2e run of `tests/e2e/shell.spec.ts` | Orchestrator, PO |
+| O-10 | The supplier table (473 px) overflows the page by about 90 px at 360. Module content, owned by T-268; the shell passes at 360, 768 and 1280. `shell.spec.ts` therefore checks the shell regions only, and `wave1.spec.ts` still catches the page-level overflow | T-268 |
+| O-9 | The brand has no mark: the PO may want one (wordmark only, per Unslop) | PO |
