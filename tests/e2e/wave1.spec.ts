@@ -26,13 +26,22 @@ async function openSuppliers(page: Page): Promise<void> {
 /** Finds a row whose menu offers "Ngừng giao dịch" (an active supplier) without clicking it. */
 async function findActiveRowTrigger(page: Page): Promise<Locator> {
   const triggers = page.getByRole("button", { name: ROW_MENU_TRIGGER });
+  // The table header renders before the rows load: wait for the first row trigger.
+  await expect(
+    triggers.first(),
+    "Blocked: no supplier rows rendered in the test stack",
+  ).toBeVisible();
   const count = await triggers.count();
+  const menu = page.getByRole("menu");
   for (let i = 0; i < count; i++) {
     const trigger = triggers.nth(i);
     await trigger.click();
-    const offered = await page.getByRole("menuitem", { name: DEACTIVATE }).count();
+    // Count only once the menu is open and its items are rendered.
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem").first()).toBeVisible();
+    const offered = await menu.getByRole("menuitem", { name: DEACTIVATE }).count();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(menu).toBeHidden();
     if (offered > 0) return trigger;
   }
   throw new Error("Blocked: no active supplier in the test stack, so no dialog can be opened.");
