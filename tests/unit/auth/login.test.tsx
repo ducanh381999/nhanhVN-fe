@@ -78,9 +78,8 @@ describe("LoginForm", () => {
       expect(mockLogin).toHaveBeenCalledWith("admin", "secretpass");
     });
     // No inline error shown on success
-    expect(screen.queryByRole("alert", { hidden: false })).not.toHaveTextContent(
-      /đăng nhập|mật khẩu/i,
-    );
+    // (the shared Alert is rendered only when there is an error, so no alert exists)
+    expect(screen.queryByRole("alert")).toBeNull();
     // LoginForm itself does not call router.replace; redirect is handled by AuthGuard
     expect(mockReplace).not.toHaveBeenCalled();
   });

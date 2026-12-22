@@ -122,3 +122,33 @@ Direction: design-direction v1 section 4 (quiet chrome, active item = raised sur
 | O-8 | PO look review of the shell (top bar, menu, dropdown) and the e2e run of `tests/e2e/shell.spec.ts` | Orchestrator, PO |
 | O-10 | The supplier table (473 px) overflows the page by about 90 px at 360. Module content, owned by T-268; the shell passes at 360, 768 and 1280. `shell.spec.ts` therefore checks the shell regions only, and `wave1.spec.ts` still catches the page-level overflow | T-268 |
 | O-9 | The brand has no mark: the PO may want one (wordmark only, per Unslop) | PO |
+
+## 4. Login screen and logout button (`src/features/auth/`, T-255, HO-196)
+
+Direction: design-direction v1 (login: centred card on the page surface, accent primary button, shared Input, Button, Alert). From code only: no screenshot and no browser run by the author, so visual items are NOT VERIFIED until the Orchestrator's e2e run and the PO look review.
+
+| # | Item | Result | Resolution | Status |
+|---|---|---|---|---|
+| L-1 | Spacing | Card `p-6`, `sm:p-8`; title `mb-6`; fields `mb-4`, password `mb-6`; label to input `mb-1`; error `mb-4` / `mt-1`; page `px-4 py-8`. Steps 4, 8, 16, 24, 32 only | Done | CONFIRMED by reading |
+| L-2 | Colour | `bg-surface-page`, `bg-surface-card`, `border-line`, `text-text`, `text-danger`; no `gray-*`, `blue-*`, `red-*`, hex or `bg-white`. Accent only on the one primary button | Done | CONFIRMED by search of the two files |
+| L-3 | Icons | Error icon comes from the shared `Alert` (lucide, `aria-hidden`); no glyph | Done | CONFIRMED |
+| L-4 | Copy (AC-007-24) | Title, labels, field messages, 401 / 400 / network messages and button texts unchanged | Done | CONFIRMED by diff reading |
+| L-5 | Type | Title 24 / 500 (was 24 / 600, centred); labels 14 / 500; field errors 14 (was 12) so they stay readable | Done | CONFIRMED |
+| L-6 | Layout | Card `max-w-sm` centred on the page surface; the document is now a `main` landmark (the login route is outside `(protected)`, so no second `main`) | Done | CONFIRMED by reading; widths 360, 768, 1280 NOT VERIFIED (login.spec.ts) |
+| L-7 | Details | Card radius 12 with hairline and no shadow (no elevation needed at rest); controls 36 high, radius 8; invalid state sets `border-danger` through `aria-invalid:` | Done | CONFIRMED |
+| L-8 | Shared set (AC-007-15, -27) | Both fields: native `input` with `inputClasses()` (same look as the shared `Input`, which has no `ref` prop and no password type; the form reads values through refs). Submit: shared `Button` with its loading spinner. Error: shared `Alert` | Done (typecheck failure on `ref` fixed after the host run) | CONFIRMED |
+| L-14 | Unslop copy pass against the installed skill | The skill asks for no trailing period on short strings; the field and error messages end with a period. AC-007-24 freezes the approved wording, so they stay | Recorded, not changed | open for PO |
+| L-15 | Unslop checklist items read against the installed SKILL.md | Weights 400/500 only (title 500, labels 500); sentence case; no emoji, gradient, glow or colour shadow; one icon set (Alert's lucide); radii nested (card 12, controls 8); focus ring present; motion limited to named colour transitions; one primary action, no secondary | Pass from code | CONFIRMED by reading; render NOT VERIFIED |
+| L-16 | frontend-patterns (installed) | Nothing to adopt or fix: the form keeps the inline zod validation and the typed auth hook (ADR-006 precedence); no fetch, no new dependency, no class error boundary | n/a | CONFIRMED |
+| L-9 | Motion | Named transitions from the shared components; spinner is essential motion; reduced motion handled by the global rule | Done | CONFIRMED by reading; `expectNoMotion` NOT VERIFIED |
+| L-10 | Focus (AC-007-28) | Input ring from `inputClasses()`, button ring from `buttonClasses()`; focus moves to the password after a failed login (unchanged) | Done | CONFIRMED by reading; `expectVisibleFocus` NOT VERIFIED |
+| L-11 | Alert wrapper | The old always-present `role="alert"` region is removed: the shared `Alert` is `role="alert"` and is rendered only on error, so one alert, not two nested | Done; one existing unit assertion adjusted (see report) | CONFIRMED |
+| L-12 | S-14 / O-6 logout button | `LogoutButton` uses `buttonClasses("secondary", "sm", "shrink-0 whitespace-nowrap")`: 32 px high, ring, tokens; no `gray-*`. Wording and behaviour unchanged | Fixed | CONFIRMED by reading; fit at 360 in the top bar is checked by `shell.spec.ts`, NOT VERIFIED |
+| L-13 | Visuals | No image, gradient, glow, emoji or decoration | n/a | CONFIRMED |
+
+### Open findings (login)
+
+| # | Finding | Owner |
+|---|---|---|
+| O-11 | Shared `Input` has no `ref` prop and accepts only `text` and `search`; supporting both would let `LoginForm` use it for the two fields instead of `inputClasses()` | tech-lead to decide |
+| O-12 | e2e and unit runs, and the PO look review of the login screen | Orchestrator, PO |

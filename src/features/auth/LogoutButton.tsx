@@ -7,6 +7,7 @@
  */
 import React, { useState } from "react";
 import { useAuth } from "./useAuth";
+import { buttonClasses } from "@/components/ui/button";
 
 export function LogoutButton() {
   const { logout } = useAuth();
@@ -30,15 +31,7 @@ export function LogoutButton() {
       onClick={handleClick}
       disabled={pending}
       aria-busy={pending}
-      className={[
-        "rounded px-3 py-1 text-sm font-medium text-white",
-        "bg-gray-600 hover:bg-gray-700",
-        "focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-1",
-        "transition-colors",
-        pending ? "cursor-not-allowed opacity-70" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className={buttonClasses("secondary", "sm", "shrink-0 whitespace-nowrap")}
     >
       {pending ? "Đang đăng xuất..." : "Đăng xuất"}
     </button>
