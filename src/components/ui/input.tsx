@@ -4,12 +4,14 @@ import { cn } from "@/lib/utils";
 
 export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
-  type?: "text" | "search";
+  type?: "text" | "search" | "password" | "email" | "tel" | "number";
   leftIcon?: React.ReactNode;
   clearable?: boolean;
   size?: "sm" | "md";
   onClear?: () => void;
   className?: string;
+  /** React 19 passes ref as a prop; forwarded to the input element. */
+  ref?: React.Ref<HTMLInputElement>;
 }
 
 const sizeClasses: Record<NonNullable<InputProps["size"]>, string> = {
@@ -37,6 +39,7 @@ export function Input({
   onClear,
   className = "",
   value,
+  ref,
   ...rest
 }: InputProps) {
   const id = useId();
@@ -53,6 +56,7 @@ export function Input({
       )}
       <input
         id={id}
+        ref={ref}
         type={type}
         value={value}
         {...rest}

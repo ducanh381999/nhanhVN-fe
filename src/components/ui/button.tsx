@@ -58,16 +58,18 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
+  // With a visible label the spinner is decoration, so the name stays the label only (F-173).
+  const hasChildren = React.Children.toArray(children).length > 0;
   return (
     <button
       {...rest}
       disabled={disabled ?? loading}
+      aria-busy={loading && hasChildren ? true : rest["aria-busy"]}
       className={buttonClasses(variant, size, className)}
     >
       {loading ? (
         <span
-          role="status"
-          aria-label="Đang xử lý"
+          {...(hasChildren ? { "aria-hidden": true } : { role: "status", "aria-label": "Đang xử lý" })}
           data-essential-motion
           className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
         />

@@ -49,7 +49,14 @@ describe("Button and buttonClasses", () => {
 
   it("shows a status spinner and disables itself while loading", () => {
     render(<Button loading>Lưu</Button>);
-    expect(screen.getByRole("button", { name: /Lưu/ })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Lưu" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps the status name on the spinner when the button has no label", () => {
+    render(<Button loading />);
     expect(screen.getByRole("status", { name: "Đang xử lý" })).toBeInTheDocument();
   });
 

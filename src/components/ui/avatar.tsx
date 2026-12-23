@@ -26,7 +26,7 @@ function getInitials(name: string): string {
 export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) {
   return (
     <span
-      aria-label={name}
+      {...(src ? {} : { role: "img", "aria-label": name })}
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full bg-accent-subtle font-medium text-accent-ink select-none",
         sizeClasses[size],

@@ -81,11 +81,19 @@ Pass order follows Unslop: spacing, colour, icons, copy, type, layout, details, 
 | C-21 | Copy (AC-007-24) | No wording changed; glyph removals keep the accessible names | Done | CONFIRMED by diff reading |
 | C-22 | Visuals | No generated image, gradient, glow or emoji | n/a | CONFIRMED |
 
+### Declared exceptions
+
+| # | Item | Disposition |
+|---|---|---|
+| E-1 | BUG-019: `src/components/SiteHeader.tsx:20-46` uses `gray-*` classes. It is used only by `tests/unit/auth/current-user.test.tsx`; no screen renders it | Declared exception until T-271 (technical-design 23.11). Removal needs its own PO approval (D10-2). No code change in T-278 |
+| E-2 | F-173: `Button` with `loading` and a label hides the spinner from assistive tech and sets `aria-busy`; without a label the spinner keeps `role="status"` | Closed by T-278; one listed test expectation changed (`shared-components.test.tsx`) |
+| E-3 | F-174 / BUG-016: `vitest.config.ts` `maxWorkers: 4` | Cause: not reproduced deterministically; intermittent; not a worker-count effect. Host (12 CPUs): `--maxWorkers=11` failed 3 of 3 with "failed to find the current suite" for all 45 files; `npm test` (4 workers) right after a `next build` failed 2 of 2; minutes later `--maxWorkers=6/8/10/11` and `npm test` all passed; one single-file run failed once with "Cannot read properties of undefined (reading 'config')" and passed on rerun. No stray vitest process. `maxWorkers: 4` is kept only as a mitigation, not proven to be the fix. With it, `npm test` passed 3 of 3 (45 files, 624/624). Recommendation for the tech-lead: check the vite cache `node_modules/.vite` and `.vitest-cache`, antivirus scanning, and concurrent builds (`next build` running or just finished) |
+
 ### Open findings
 
 | # | Finding | Owner |
 |---|---|---|
-| O-1 | `tailwind-merge` does not know the custom tokens `rounded-control`, `h-row`, `shadow-float` and similar, so a caller class of the same group (`rounded-full`, `h-8`) does not remove them. No caller does this today (the 7 `Button className` overrides are `mt-3`). Fix: `extendTailwindMerge` in `src/lib/utils.ts`, outside T-253's file list | tech-lead to decide |
+| O-1 | ~~`tailwind-merge` does not know the custom tokens `rounded-control`, `h-row`, `shadow-float` and similar.~~ Closed by T-278 (F-170): `cn()` uses `extendTailwindMerge` with the radius, shadow and spacing tokens; unit tests in `tests/unit/lib/utils.test.ts`. Run NOT VERIFIED until the Orchestrator's `npm test` | closed (T-278) |
 | O-2 | `src/components/layout/sidebar.tsx` hard-codes `z-40` and `z-50` for the nav bar and its flyouts | T-254 |
 | O-3 | Unused `checkbox`, `toggle`, `tag`, `icon-button` stay as debt (ADR-026) | tech-lead |
 | O-4 | Type scale and `body` background reach unrefreshed screens now; responsive and axe over every route, and the PO look review, are open | Orchestrator, tester |
@@ -118,7 +126,7 @@ Direction: design-direction v1 section 4 (quiet chrome, active item = raised sur
 | # | Finding | Owner |
 |---|---|---|
 | O-6 | `LogoutButton` (S-14) is not on tokens | auth module task |
-| O-7 | `Avatar` should carry `role="img"` with its label (S-11) | tech-lead to route to the T-253 owner |
+| O-7 | ~~`Avatar` should carry `role="img"` with its label (S-11).~~ Closed by T-278 (F-171): the initials variant has `role="img"` and `aria-label`; the image variant uses `alt`. Workaround no longer needed; `top-bar.tsx` keeps its `aria-hidden` wrapper as decoration (the name is shown next to it); removal is optional and belongs to a task that owns `top-bar.tsx` | closed (T-278) |
 | O-8 | PO look review of the shell (top bar, menu, dropdown) and the e2e run of `tests/e2e/shell.spec.ts` | Orchestrator, PO |
 | O-10 | The supplier table (473 px) overflows the page by about 90 px at 360. Module content, owned by T-268; the shell passes at 360, 768 and 1280. `shell.spec.ts` therefore checks the shell regions only, and `wave1.spec.ts` still catches the page-level overflow | T-268 |
 | O-9 | The brand has no mark: the PO may want one (wordmark only, per Unslop) | PO |
@@ -150,5 +158,5 @@ Direction: design-direction v1 (login: centred card on the page surface, accent 
 
 | # | Finding | Owner |
 |---|---|---|
-| O-11 | Shared `Input` has no `ref` prop and accepts only `text` and `search`; supporting both would let `LoginForm` use it for the two fields instead of `inputClasses()` | tech-lead to decide |
+| O-11 | ~~Shared `Input` has no `ref` prop and accepts only `text` and `search`.~~ Closed by T-278 (F-172): `ref` prop and `type` text, search, password, email, tel, number added; `inputClasses()` unchanged. `LoginForm` stays on native inputs (no churn) | closed (T-278) |
 | O-12 | e2e and unit runs, and the PO look review of the login screen | Orchestrator, PO |
