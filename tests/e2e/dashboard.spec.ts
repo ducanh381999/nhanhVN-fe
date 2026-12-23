@@ -219,6 +219,43 @@ test.describe("dashboard (T-258)", () => {
       await expectNoAxeViolations(page, `${ROUTE} (stubbed data, ${width}px)`);
     }
     await expectNoHorizontalScroll(page);
+
+    // F-188, AC-007-28: at 360 px the Summary and Top products tables scroll sideways, so their
+    // wrappers are named, focusable regions. Tab must reach each one and show a focus indicator.
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(ROUTE);
+    await expect(
+      page.getByRole("status", { name: "Đang tải" }),
+      "cards still loading",
+    ).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Doanh thu", exact: true })).toBeVisible();
+    for (const regionName of ["Tổng quan doanh thu theo kênh", "Top sản phẩm bán chạy"]) {
+      const region = page.getByRole("region", { name: regionName, exact: true });
+      await expect(region, `region "${regionName}" present`).toBeAttached();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      let reached = false;
+      for (let stop = 0; stop < 60 && !reached; stop++) {
+        await page.keyboard.press("Tab");
+        reached = await region.evaluate((el) => el === document.activeElement);
+      }
+      expect(reached, `Tab did not reach region "${regionName}" within 60 stops`).toBe(true);
+      const ring = await region.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return {
+          outline: s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0,
+          shadow: s.boxShadow !== "none",
+        };
+      });
+      expect(
+        ring.outline || ring.shadow,
+        `region "${regionName}" has no visible focus indicator (outline or box-shadow)`,
+      ).toBe(true);
+    }
+    // Every tab stop of the populated dashboard, scroll regions included.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.goto(ROUTE);
+    await expect(page.getByRole("region", { name: "Doanh thu", exact: true })).toBeVisible();
+    await expectVisibleFocus(page, 60);
   });
 
   test("every Tab stop shows a visible focus indicator", async ({ page }) => {
