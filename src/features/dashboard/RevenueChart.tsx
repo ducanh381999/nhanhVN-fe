@@ -3,17 +3,32 @@
 import React from "react";
 import { formatCompactVnd, formatVnd } from "@/lib/format/number";
 import { formatDayMonth } from "@/lib/format/date";
+import { cn } from "@/lib/utils";
 import type { RevenueChart as RevenueChartData } from "./order-domain-types";
 
-/** Fixed 6-colour palette for channel bars */
-const CHANNEL_COLORS = [
-  "#6366f1", // indigo-500
-  "#22c55e", // green-500
-  "#f59e0b", // amber-500
-  "#ef4444", // red-500
-  "#3b82f6", // blue-500
-  "#a855f7", // purple-500
-];
+/**
+ * Series fills (design-direction section 6 rows 5 and 11, P-8): the channel with the most
+ * revenue in the period leads in the accent, every other channel takes a step of the neutral
+ * text ramp (each step keeps 3:1 against the card). No hue stands for a channel, so red never
+ * reads as an error. Full class names so Tailwind finds them; the list repeats after four
+ * non-lead channels, and the bar title and the screen-reader table still name every series.
+ */
+const LEAD_FILL = "bg-accent";
+const NEUTRAL_FILLS = ["bg-text", "bg-text/80", "bg-text/65", "bg-text/55"] as const;
+
+/** Index of the channel with the highest total revenue, or -1 when nothing was sold. */
+function leadChannelIndex(data: RevenueChartData): number {
+  let lead = -1;
+  let best = 0;
+  data.channels.forEach((_, ci) => {
+    const total = data.data.reduce((sum, e) => sum + (e.byChannel[ci]?.revenue ?? 0), 0);
+    if (total > best) {
+      best = total;
+      lead = ci;
+    }
+  });
+  return lead;
+}
 
 interface RevenueChartProps {
   data: RevenueChartData;
@@ -34,20 +49,22 @@ export function RevenueChart({ data }: RevenueChartProps) {
       ? [0]
       : [0, maxRevenue / 4, maxRevenue / 2, (3 * maxRevenue) / 4, maxRevenue];
 
-  const BAR_WIDTH = 12;
-  const GROUP_GAP = 4;
-  const groupWidth = channels.length * (BAR_WIDTH + 2) + GROUP_GAP;
+  const leadIndex = leadChannelIndex(data);
+  let neutralCount = 0;
+  const fills = channels.map((_, ci) =>
+    ci === leadIndex ? LEAD_FILL : NEUTRAL_FILLS[neutralCount++ % NEUTRAL_FILLS.length],
+  );
 
   return (
     <figure>
-      <figcaption className="text-xs font-medium text-gray-700 mb-2">
+      <figcaption className="mb-3 text-sm font-medium text-text-2">
         Doanh thu theo kênh
       </figcaption>
 
       {/* Chart area */}
       <div className="relative flex gap-2">
-        {/* Y axis */}
-        <div className="flex flex-col-reverse justify-between text-xs text-gray-400 w-16 text-right pr-1">
+        {/* Y axis: 5 labels, centred on the grid lines (box is 12px taller than the plot) */}
+        <div className="-mt-1.5 flex h-33 w-16 flex-col-reverse justify-between pr-1 text-right text-xs leading-none tabular-nums text-text-3">
           {yTicks.map((v, i) => (
             <span key={i}>{formatCompactVnd(v)}</span>
           ))}
@@ -55,58 +72,69 @@ export function RevenueChart({ data }: RevenueChartProps) {
 
         {/* Bars */}
         <div className="flex-1 overflow-x-auto">
-          <div
-            className="flex items-end gap-1"
-            style={{ minWidth: entries.length * groupWidth }}
-          >
-            {entries.map((entry) => (
-              <div
-                key={entry.date}
-                className="flex flex-col items-center"
-                style={{ width: groupWidth }}
-              >
-                {/* Bar group */}
-                <div className="flex items-end gap-0.5" style={{ height: 120 }}>
-                  {channels.map((ch, ci) => {
-                    const byChannel = entry.byChannel[ci];
-                    const rev = byChannel?.revenue ?? 0;
-                    const heightPct =
-                      maxRevenue > 0 ? (rev / maxRevenue) * 100 : 0;
-                    return (
-                      <div
-                        key={ch.id}
-                        title={`${ch.name} ${formatDayMonth(entry.date)}: ${formatVnd(rev)}`}
-                        style={{
-                          width: BAR_WIDTH,
-                          height: `${heightPct}%`,
-                          backgroundColor: CHANNEL_COLORS[ci % CHANNEL_COLORS.length],
-                          minHeight: rev > 0 ? 2 : 0,
-                        }}
-                        className="rounded-t"
-                      />
-                    );
-                  })}
+          <div className="relative w-max min-w-full">
+            {/* Muted grid, one hairline per Y tick */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 flex h-30 flex-col-reverse justify-between"
+            >
+              {yTicks.map((_, i) => (
+                <div key={i} className="border-t border-line" />
+              ))}
+            </div>
+
+            <div className="relative flex items-end gap-1">
+              {entries.map((entry) => (
+                <div
+                  key={entry.date}
+                  className="flex min-w-10 shrink-0 flex-col items-center"
+                >
+                  {/* Bar group */}
+                  <div className="flex h-30 items-end gap-0.5">
+                    {channels.map((ch, ci) => {
+                      const byChannel = entry.byChannel[ci];
+                      const rev = byChannel?.revenue ?? 0;
+                      const heightPct =
+                        maxRevenue > 0 ? (rev / maxRevenue) * 100 : 0;
+                      return (
+                        <div
+                          key={ch.id}
+                          title={`${ch.name} ${formatDayMonth(entry.date)}: ${formatVnd(rev)}`}
+                          // Data-driven bar height: the one inline value, it cannot be a class.
+                          style={{ height: `${heightPct}%` }}
+                          className={cn(
+                            "w-3 rounded-t-sm",
+                            fills[ci],
+                            rev > 0 && "min-h-0.5",
+                          )}
+                        />
+                      );
+                    })}
+                  </div>
+                  {/* X label */}
+                  <span className="mt-2 whitespace-nowrap text-xs tabular-nums text-text-3">
+                    {formatDayMonth(entry.date)}
+                  </span>
                 </div>
-                {/* X label */}
-                <span className="mt-1 text-xs text-gray-400 whitespace-nowrap">
-                  {formatDayMonth(entry.date)}
-                </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Legend */}
-      <div className="mt-3 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
         {channels.map((ch, ci) => (
-          <div key={ch.id} className="flex items-center gap-1 text-xs text-gray-600">
+          <div
+            key={ch.id}
+            className={cn(
+              "flex items-center gap-2 text-xs",
+              ci === leadIndex ? "font-medium text-text" : "text-text-2",
+            )}
+          >
             <span
               aria-hidden="true"
-              className="inline-block h-2.5 w-2.5 rounded-sm"
-              style={{
-                backgroundColor: CHANNEL_COLORS[ci % CHANNEL_COLORS.length],
-              }}
+              className={cn("inline-block size-3 rounded-sm", fills[ci])}
             />
             {ch.name}
           </div>

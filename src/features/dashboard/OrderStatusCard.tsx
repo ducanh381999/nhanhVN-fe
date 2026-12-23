@@ -55,21 +55,24 @@ export function OrderStatusCard() {
       }
     >
       {data && (
-        <ul className="divide-y divide-gray-50 text-sm">
+        <ul className="divide-y divide-line text-sm">
           {data.statuses.map((s) => {
             const href = depotId
               ? `/orders?status=${s.code}&depotId=${depotId}`
               : `/orders?status=${s.code}`;
             return (
-              <li key={s.code} className="flex items-center justify-between py-1.5">
-                <span className="text-gray-700">{s.name}</span>
-                <div className="flex items-center gap-3 text-right">
-                  <span className="text-xs text-gray-400">
+              <li
+                key={s.code}
+                className="flex h-row-compact items-center justify-between gap-4"
+              >
+                <span className="min-w-0 text-text">{s.name}</span>
+                <div className="flex shrink-0 items-center gap-4 text-right">
+                  <span className="text-xs tabular-nums text-text-3">
                     {formatPercent(s.share)}
                   </span>
                   <Link
                     href={href}
-                    className="font-medium tabular-nums text-primary-600 hover:underline"
+                    className="rounded-sm font-medium tabular-nums text-accent-ink transition-colors duration-(--dur-hover) ease-ui hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {formatQty(s.count)}
                   </Link>

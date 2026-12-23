@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { DashboardCard, type DashboardCardState } from "./DashboardCard";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Td, Th, Tr } from "@/components/ui/table";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getSummary } from "./dashboard-api";
@@ -64,51 +65,35 @@ export function SummaryCard() {
     >
       {data && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm text-text">
             <caption className="sr-only">Tổng quan doanh thu theo kênh</caption>
             <thead>
-              <tr className="border-b border-gray-100 text-xs font-semibold text-gray-500">
-                <th scope="col" className="py-2 pr-3 text-left">Kênh</th>
-                <th scope="col" className="py-2 pr-3 text-right">Doanh thu</th>
-                <th scope="col" className="py-2 pr-3 text-right">%DT</th>
-                <th scope="col" className="py-2 pr-3 text-right">Số đơn</th>
-                <th scope="col" className="py-2 pr-3 text-right">%ĐH</th>
-                <th scope="col" className="py-2 pr-3 text-right">GTTB</th>
-                <th scope="col" className="py-2 pr-3 text-right">Ads</th>
-                <th scope="col" className="py-2 pr-3 text-right">Lợi nhuận</th>
-                <th scope="col" className="py-2 pr-3 text-right">%LN</th>
-                <th scope="col" className="py-2 text-right">%</th>
+              <tr className="h-row border-b border-line">
+                <Th className="whitespace-nowrap">Kênh</Th>
+                <Th numeric className="whitespace-nowrap">Doanh thu</Th>
+                <Th numeric className="whitespace-nowrap">%DT</Th>
+                <Th numeric className="whitespace-nowrap">Số đơn</Th>
+                <Th numeric className="whitespace-nowrap">%ĐH</Th>
+                <Th numeric className="whitespace-nowrap">GTTB</Th>
+                <Th numeric className="whitespace-nowrap">Ads</Th>
+                <Th numeric className="whitespace-nowrap">Lợi nhuận</Th>
+                <Th numeric className="whitespace-nowrap">%LN</Th>
+                <Th numeric className="whitespace-nowrap">%</Th>
               </tr>
             </thead>
             <tbody>
               {data.channels.map((ch) => (
-                <tr key={ch.id} className="border-b border-gray-50">
-                  <td className="py-2 pr-3 font-medium">{ch.name}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatVnd(ch.revenue)}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatPercent(ch.revenueShare)}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatQty(ch.orderCount)}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatPercent(ch.orderShare)}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatVnd(ch.avgOrderValue)}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {ch.adSpend != null ? formatVnd(ch.adSpend) : "—"}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatVnd(ch.profit)}
-                  </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatPercent(ch.profitMargin)}
-                  </td>
-                  <td className="py-2 text-right">
+                <Tr key={ch.id}>
+                  <Td className="font-medium">{ch.name}</Td>
+                  <Td numeric>{formatVnd(ch.revenue)}</Td>
+                  <Td numeric>{formatPercent(ch.revenueShare)}</Td>
+                  <Td numeric>{formatQty(ch.orderCount)}</Td>
+                  <Td numeric>{formatPercent(ch.orderShare)}</Td>
+                  <Td numeric>{formatVnd(ch.avgOrderValue)}</Td>
+                  <Td numeric>{ch.adSpend != null ? formatVnd(ch.adSpend) : "—"}</Td>
+                  <Td numeric>{formatVnd(ch.profit)}</Td>
+                  <Td numeric>{formatPercent(ch.profitMargin)}</Td>
+                  <Td numeric>
                     {ch.revenueChange == null ? (
                       <span>—</span>
                     ) : ch.revenueChange > 0 ? (
@@ -122,36 +107,26 @@ export function SummaryCard() {
                     ) : (
                       <span>{formatSignedPercent(0)}</span>
                     )}
-                  </td>
-                </tr>
+                  </Td>
+                </Tr>
               ))}
               {/* Footer row */}
-              <tr className="border-t border-gray-200 font-semibold">
-                <td className="py-2 pr-3">Tổng</td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatVnd(data.totals.revenue)}
-                </td>
-                <td className="py-2 pr-3 text-right">—</td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatQty(data.totals.orderCount)}
-                </td>
-                <td className="py-2 pr-3 text-right">—</td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatVnd(data.totals.avgOrderValue)}
-                </td>
-                <td className="py-2 pr-3 text-right">—</td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatVnd(data.totals.profit)}
-                </td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatPercent(data.totals.profitMargin)}
-                </td>
-                <td className="py-2 text-right">
+              <Tr className="border-t border-line-strong font-medium">
+                <Td>Tổng</Td>
+                <Td numeric>{formatVnd(data.totals.revenue)}</Td>
+                <Td numeric>—</Td>
+                <Td numeric>{formatQty(data.totals.orderCount)}</Td>
+                <Td numeric>—</Td>
+                <Td numeric>{formatVnd(data.totals.avgOrderValue)}</Td>
+                <Td numeric>—</Td>
+                <Td numeric>{formatVnd(data.totals.profit)}</Td>
+                <Td numeric>{formatPercent(data.totals.profitMargin)}</Td>
+                <Td numeric>
                   {data.totals.revenueChange == null
                     ? "—"
                     : formatSignedPercent(data.totals.revenueChange)}
-                </td>
-              </tr>
+                </Td>
+              </Tr>
             </tbody>
           </table>
         </div>

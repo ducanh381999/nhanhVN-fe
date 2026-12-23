@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { DashboardCard, type DashboardCardState } from "./DashboardCard";
 import { Select } from "@/components/ui/select";
+import { Td, Th, Tr } from "@/components/ui/table";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { getTopProducts } from "./dashboard-api";
@@ -70,36 +71,30 @@ export function TopProductsCard() {
     >
       {data && data.products.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm text-text">
             <caption className="sr-only">Top sản phẩm bán chạy</caption>
             <thead>
-              <tr className="border-b border-gray-100 text-xs font-semibold text-gray-500">
-                <th scope="col" className="py-2 pr-2 text-right w-8">#</th>
-                <th scope="col" className="py-2 pr-3 text-left">Mã</th>
-                <th scope="col" className="py-2 pr-3 text-left">Tên</th>
-                <th scope="col" className="py-2 pr-3 text-right">SL bán</th>
-                <th scope="col" className="py-2 pr-3 text-right">SL trả</th>
-                <th scope="col" className="py-2 text-right">Doanh thu</th>
+              <tr className="h-row border-b border-line">
+                <Th numeric className="w-10 whitespace-nowrap">#</Th>
+                <Th className="whitespace-nowrap">Mã</Th>
+                <Th className="whitespace-nowrap">Tên</Th>
+                <Th numeric className="whitespace-nowrap">SL bán</Th>
+                <Th numeric className="whitespace-nowrap">SL trả</Th>
+                <Th numeric className="whitespace-nowrap">Doanh thu</Th>
               </tr>
             </thead>
             <tbody>
               {data.products.map((p) => (
-                <tr key={p.id} className="border-b border-gray-50">
-                  <td className="py-1.5 pr-2 text-right text-xs text-gray-400 tabular-nums">
+                <Tr key={p.id}>
+                  <Td numeric className="text-text-3">
                     {p.rank}
-                  </td>
-                  <td className="py-1.5 pr-3 font-mono text-xs">{p.code}</td>
-                  <td className="py-1.5 pr-3 max-w-xs truncate">{p.name}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">
-                    {formatQty(p.qtySold)}
-                  </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">
-                    {formatQty(p.qtyReturned)}
-                  </td>
-                  <td className="py-1.5 text-right tabular-nums">
-                    {formatVnd(p.revenue)}
-                  </td>
-                </tr>
+                  </Td>
+                  <Td code>{p.code}</Td>
+                  <Td className="max-w-xs truncate">{p.name}</Td>
+                  <Td numeric>{formatQty(p.qtySold)}</Td>
+                  <Td numeric>{formatQty(p.qtyReturned)}</Td>
+                  <Td numeric>{formatVnd(p.revenue)}</Td>
+                </Tr>
               ))}
             </tbody>
           </table>
