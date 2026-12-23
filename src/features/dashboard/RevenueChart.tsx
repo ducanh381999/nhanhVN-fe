@@ -62,9 +62,10 @@ export function RevenueChart({ data }: RevenueChartProps) {
       </figcaption>
 
       {/* Chart area */}
-      <div className="relative flex gap-2">
+      {/* Plot is hidden from screen readers; the sr-only table below carries the same data (F-184) */}
+      <div aria-hidden="true" className="relative flex gap-2">
         {/* Y axis: 5 labels, centred on the grid lines (box is 12px taller than the plot) */}
-        <div className="-mt-1.5 flex h-33 w-16 flex-col-reverse justify-between pr-1 text-right text-xs leading-none tabular-nums text-text-3">
+        <div className="-mt-1.5 flex h-33 w-16 flex-col-reverse justify-between pr-1 text-right font-mono text-xs leading-none tabular-nums text-text-3">
           {yTicks.map((v, i) => (
             <span key={i}>{formatCompactVnd(v)}</span>
           ))}
@@ -112,7 +113,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
                     })}
                   </div>
                   {/* X label */}
-                  <span className="mt-2 whitespace-nowrap text-xs tabular-nums text-text-3">
+                  <span className="mt-2 whitespace-nowrap font-mono text-xs tabular-nums text-text-3">
                     {formatDayMonth(entry.date)}
                   </span>
                 </div>
@@ -142,7 +143,8 @@ export function RevenueChart({ data }: RevenueChartProps) {
       </div>
 
       {/* Screen reader table */}
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>Doanh thu theo kênh và ngày</caption>
         <thead>
           <tr>
@@ -165,6 +167,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

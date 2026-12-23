@@ -64,7 +64,13 @@ export function SummaryCard() {
       className="xl:col-span-2"
     >
       {data && (
-        <div className="overflow-x-auto">
+        // Scrollable wrapper: focusable and named so a keyboard user can scroll the table (axe scrollable-region-focusable).
+        <div
+          role="region"
+          tabIndex={0}
+          aria-label="Tổng quan doanh thu theo kênh"
+          className="overflow-x-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <table className="w-full text-sm text-text">
             <caption className="sr-only">Tổng quan doanh thu theo kênh</caption>
             <thead>

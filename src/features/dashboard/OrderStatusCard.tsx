@@ -67,12 +67,12 @@ export function OrderStatusCard() {
               >
                 <span className="min-w-0 text-text">{s.name}</span>
                 <div className="flex shrink-0 items-center gap-4 text-right">
-                  <span className="text-xs tabular-nums text-text-3">
+                  <span className="font-mono text-xs tabular-nums text-text-3">
                     {formatPercent(s.share)}
                   </span>
                   <Link
                     href={href}
-                    className="rounded-sm font-medium tabular-nums text-accent-ink transition-colors duration-(--dur-hover) ease-ui hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded-sm font-mono font-medium tabular-nums text-accent-ink transition-colors duration-(--dur-hover) ease-ui hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {formatQty(s.count)}
                   </Link>
