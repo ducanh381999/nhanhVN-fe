@@ -4,9 +4,18 @@
  * ProductFilterDrawer — SCR-028 (REQ-020, AC-020-65..84).
  * Edits a draft copy of the filters; nothing reaches the list until "Lọc".
  * Mounted only while open, so the draft starts from the applied values.
+ *
+ * Sits on the shared modal surface (ADR-027 D-4): portal, inert page behind, scroll lock,
+ * focus trap, Escape and focus return come from there. The field order and the three
+ * columns are unchanged (VL-15).
  */
 import React, { useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ModalSurface } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input, inputClasses } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { listSuppliers } from "./products-api";
 import { ReferenceFilterField } from "./ReferenceFilterField";
@@ -40,10 +49,26 @@ const UNSUPPORTED = "Chưa hỗ trợ";
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const CONTROL =
-  "h-9 w-full rounded border border-gray-300 bg-white px-3 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 aria-invalid:border-danger-600";
+/**
+ * The look of the shared Drawer, but wide: its own class is fixed at max-w-md, and the
+ * three field columns need max-w-5xl. Candidate for a size prop on the shared Drawer.
+ */
+const DRAWER_WIDE_CLASS =
+  "inset-y-0 right-0 flex h-full w-full max-w-5xl flex-col overflow-y-auto rounded-l-panel border-l border-line bg-surface-card p-5 shadow-modal " +
+  "data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out";
 
-const LABEL = "mb-1 block text-sm font-medium text-gray-700";
+const LABEL = "mb-1 block text-sm font-medium text-text-2";
+const HINT = "mt-1 text-sm text-text-3";
+const ERROR = "mt-1 text-sm text-danger";
+const INVALID = "aria-invalid:border-danger";
+/**
+ * A date input has four Tab stops: day, month, year, then the calendar icon. On the icon, focus sits in
+ * the browser's shadow tree, so the input no longer matches :focus (the ring of inputClasses goes) but
+ * still matches :focus-within. The last class keeps the invalid border over the focus border.
+ */
+const DATE_FOCUS =
+  "focus-within:border-ring focus-within:ring-1 focus-within:ring-ring aria-invalid:focus-within:border-danger";
+const TAB_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ProductFilterDrawer({
   applied,
@@ -60,6 +85,10 @@ export function ProductFilterDrawer({
 }: ProductFilterDrawerProps) {
   const uid = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Read while rendering, before the first field takes focus: the control that opened the drawer.
+  const [opener] = useState<HTMLElement | null>(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+  );
   const [draft, setDraft] = useState(applied);
   const [draftDepotId, setDraftDepotId] = useState(depotId ?? "");
   const [errors, setErrors] = useState<FilterErrors>({});
@@ -69,11 +98,14 @@ export function ProductFilterDrawer({
     JSON.stringify("suppliers"),
   );
 
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    panelRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => opener?.focus?.();
-  }, []);
+  // Focus goes back to the opener as soon as the drawer unmounts (the shared surface does it
+  // again on a timer, which is what a browser shows).
+  useEffect(
+    () => () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    },
+    [opener],
+  );
 
   function set<K extends keyof ProductFilterState>(key: K, value: ProductFilterState[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -93,22 +125,24 @@ export function ProductFilterDrawer({
     onClear();
   }
 
-  // On the document, so Esc and the Tab trap still work when focus has left the panel.
+  // Called by the shared surface on Escape. An open option list consumes the first Escape (AC-020-89).
+  function requestClose() {
+    if (panelRef.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
+    onClose();
+  }
+
+  // On the document, so the Tab trap still works when focus has left the panel (BUG-011).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        // An open option list consumes the first Escape.
-        if (!e.defaultPrevented) onClose();
-        return;
-      }
       const panel = panelRef.current;
       if (e.key !== "Tab" || !panel) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
       const first = items[0];
       const last = items[items.length - 1];
+      if (!first || !last) return;
       const active = document.activeElement;
       const outside = !panel.contains(active);
-      if (e.shiftKey && (active === first || active === panel || outside)) {
+      if (e.shiftKey && (active === first || outside)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && (active === last || outside)) {
@@ -118,7 +152,7 @@ export function ProductFilterDrawer({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, []);
 
   // No whitespace allowed: aria-describedby reads it as a list of ids.
   const idFor = (label: string) => `${uid}-${label.replace(/\s+/g, "-")}`;
@@ -133,12 +167,10 @@ export function ProductFilterDrawer({
         <label htmlFor={`${uid}-${key}`} className={LABEL}>
           {label}
         </label>
-        <input
-          data-autofocus={autoFocus || undefined}
+        <Input
           id={`${uid}-${key}`}
-          type="text"
+          autoFocus={autoFocus}
           maxLength={100}
-          className={CONTROL}
           value={draft[key]}
           onChange={(e) => set(key, e.target.value)}
         />
@@ -146,6 +178,7 @@ export function ProductFilterDrawer({
     );
   }
 
+  // The shared Select takes no id, so the visible label is decoration and the name is its aria-label.
   function selectField(
     label: string,
     value: string,
@@ -153,32 +186,24 @@ export function ProductFilterDrawer({
     onChange: (value: string) => void,
     extra?: { disabled?: boolean; error?: string; hint?: string },
   ) {
-    const fieldId = idFor(label);
     const note = extra?.error ?? extra?.hint;
     return (
       <div>
-        <label htmlFor={fieldId} className={LABEL}>
+        <span aria-hidden="true" className={LABEL}>
           {label}
-        </label>
-        <select
-          id={fieldId}
-          className={CONTROL}
+        </span>
+        <Select
+          aria-label={label}
+          options={options.map(([v, text]) => ({ value: v, label: text }))}
           value={value}
           disabled={extra?.disabled}
-          aria-describedby={note ? `${fieldId}-note` : undefined}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          {options.map(([v, text]) => (
-            <option key={v} value={v}>
-              {text}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => onChange(String(v))}
+        />
         {note && (
           <p
-            id={`${fieldId}-note`}
+            id={`${idFor(label)}-note`}
             role={extra?.error ? "alert" : undefined}
-            className={`mt-0.5 text-xs ${extra?.error ? "text-danger-600" : "text-gray-500"}`}
+            className={extra?.error ? ERROR : HINT}
           >
             {note}
           </p>
@@ -194,8 +219,8 @@ export function ProductFilterDrawer({
         <label htmlFor={fieldId} className={LABEL}>
           {label}
         </label>
-        <input id={fieldId} type="text" className={CONTROL} disabled aria-describedby={`${fieldId}-note`} />
-        <p id={`${fieldId}-note`} className="mt-0.5 text-xs text-gray-500">
+        <Input id={fieldId} disabled aria-describedby={`${fieldId}-note`} />
+        <p id={`${fieldId}-note`} className={HINT}>
           {UNSUPPORTED}
         </p>
       </div>
@@ -207,21 +232,24 @@ export function ProductFilterDrawer({
     label: string,
     range: "qty" | "price" | "created",
   ) {
+    const common = {
+      id: `${uid}-${key}`,
+      value: draft[key],
+      "aria-invalid": errors[range] ? true : undefined,
+      "aria-describedby": errors[range] ? `${uid}-${range}-error` : undefined,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(key, e.target.value),
+    };
     return (
       <div className="min-w-0 flex-1">
-        <label htmlFor={`${uid}-${key}`} className={LABEL}>
+        <label htmlFor={common.id} className={LABEL}>
           {label}
         </label>
-        <input
-          id={`${uid}-${key}`}
-          type={range === "created" ? "date" : "text"}
-          inputMode={range === "created" ? undefined : "numeric"}
-          className={CONTROL}
-          value={draft[key]}
-          aria-invalid={errors[range] ? true : undefined}
-          aria-describedby={errors[range] ? `${uid}-${range}-error` : undefined}
-          onChange={(e) => set(key, e.target.value)}
-        />
+        {range === "created" ? (
+          // The shared Input has no date type.
+          <input type="date" className={inputClasses("md", `${INVALID} ${DATE_FOCUS}`)} {...common} />
+        ) : (
+          <Input inputMode="numeric" className={INVALID} {...common} />
+        )}
       </div>
     );
   }
@@ -229,7 +257,7 @@ export function ProductFilterDrawer({
   function rangeMessage(range: keyof FilterErrors) {
     return (
       errors[range] && (
-        <p id={`${uid}-${range}-error`} role="alert" className="mt-0.5 text-xs text-danger-600">
+        <p id={`${uid}-${range}-error`} role="alert" className={ERROR}>
           {errors[range]}
         </p>
       )
@@ -237,16 +265,9 @@ export function ProductFilterDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60">
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Bộ lọc sản phẩm"
-        tabIndex={-1}
-        className="flex h-full w-full max-w-5xl flex-col overflow-y-auto bg-gray-50 shadow-lg outline-none"
-      >
-        <div className="flex items-center justify-between border-b border-gray-200 px-4">
+    <ModalSurface title="Bộ lọc sản phẩm" onClose={requestClose} contentClassName={DRAWER_WIDE_CLASS}>
+      <div ref={panelRef} className="mt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line">
           <div role="tablist" aria-label="Loại bộ lọc" className="flex gap-4">
             <button
               type="button"
@@ -254,26 +275,34 @@ export function ProductFilterDrawer({
               id={`${uid}-tab-all`}
               aria-selected="true"
               aria-controls={`${uid}-panel`}
-              className="border-b-2 border-primary-600 py-3 text-sm font-medium text-gray-900"
+              className={`-mb-px rounded-t-control border-b-2 border-accent py-2 text-base font-medium text-text ${TAB_RING}`}
             >
               Tất cả bộ lọc
             </button>
-            <button type="button" role="tab" aria-selected="false" disabled className="py-3 text-sm text-gray-400">
-              Bộ lọc hay dùng <span className="text-xs">({UNSUPPORTED})</span>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              disabled
+              className="cursor-not-allowed py-2 text-base text-text-3"
+            >
+              Bộ lọc hay dùng <span className="text-sm">({UNSUPPORTED})</span>
             </button>
           </div>
-          <button
-            type="button"
+          <IconButton
             aria-label="Đóng bộ lọc"
             onClick={onClose}
-            className="h-8 w-8 rounded text-gray-600 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            ✕
-          </button>
+            icon={<X aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+          />
         </div>
 
         <form id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-all`} onSubmit={submit} noValidate>
-          <div className="grid grid-cols-1 items-start gap-x-8 gap-y-3 p-4 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
+          {/*
+            One column, two from sm, three from lg (VL-15). The two ranges do not overlap on purpose:
+            globals.css mixes px (lg) and rem (sm) breakpoints, so Tailwind emits the lg rules before the
+            sm rules, and a plain sm:grid-cols-2 would beat lg:grid-cols-3 at 1280 (T-261 host run).
+          */}
+          <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 py-6 sm:max-lg:grid-cols-2 lg:grid-cols-3">
             {selectField(
               "Cửa hàng",
               draftDepotId,
@@ -301,11 +330,11 @@ export function ProductFilterDrawer({
 
             {textField("apiId", "ID từ API")}
             <div className="sm:pt-6">
-              <label className="flex items-center gap-2 text-sm text-gray-400">
-                <input type="checkbox" disabled aria-describedby={`${uid}-parent-stock-note`} />
+              <label className="flex h-row items-center gap-2 text-sm text-text-3">
+                <input type="checkbox" disabled aria-describedby={`${uid}-parent-stock-note`} className="size-4" />
                 Tồn theo SP cha
               </label>
-              <p id={`${uid}-parent-stock-note`} className="mt-0.5 text-xs text-gray-500">
+              <p id={`${uid}-parent-stock-note`} className={HINT}>
                 {UNSUPPORTED}
               </p>
             </div>
@@ -390,32 +419,35 @@ export function ProductFilterDrawer({
                 Cân nặng (gam)
               </label>
               <div className="flex gap-2">
-                <select
-                  aria-label="Điều kiện cân nặng"
-                  className={`${CONTROL} !w-20`}
-                  value={draft.weightOperator}
-                  onChange={(e) => set("weightOperator", e.target.value as ProductFilterState["weightOperator"])}
-                >
-                  <option value=">=">&gt;=</option>
-                  <option value="<=">&lt;=</option>
-                  <option value="=">=</option>
-                </select>
-                <input
-                  id={`${uid}-weight`}
-                  type="text"
-                  inputMode="numeric"
-                  className={CONTROL}
-                  value={draft.weightGrams}
-                  aria-invalid={errors.weight ? true : undefined}
-                  aria-describedby={errors.weight ? `${uid}-weight-error` : undefined}
-                  onChange={(e) => set("weightGrams", e.target.value)}
-                />
+                <div className="w-20 shrink-0">
+                  <Select
+                    aria-label="Điều kiện cân nặng"
+                    options={[
+                      { value: ">=", label: ">=" },
+                      { value: "<=", label: "<=" },
+                      { value: "=", label: "=" },
+                    ]}
+                    value={draft.weightOperator}
+                    onChange={(v) => set("weightOperator", v as ProductFilterState["weightOperator"])}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <Input
+                    id={`${uid}-weight`}
+                    inputMode="numeric"
+                    className={INVALID}
+                    value={draft.weightGrams}
+                    aria-invalid={errors.weight ? true : undefined}
+                    aria-describedby={errors.weight ? `${uid}-weight-error` : undefined}
+                    onChange={(e) => set("weightGrams", e.target.value)}
+                  />
+                </div>
               </div>
               {rangeMessage("weight")}
             </div>
           </div>
 
-          <div className="flex justify-between border-t border-gray-200 p-4">
+          <div className="flex items-center justify-between border-t border-line pt-4">
             <Button type="submit">Lọc</Button>
             <Button type="button" variant="secondary" onClick={clear}>
               Xóa bộ lọc
@@ -423,6 +455,6 @@ export function ProductFilterDrawer({
           </div>
         </form>
       </div>
-    </div>
+    </ModalSurface>
   );
 }

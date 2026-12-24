@@ -83,7 +83,8 @@ describe("ProductFilterDrawer", () => {
 
   it.each([
     ["inside the panel", (drawer: HTMLElement) => drawer],
-    ["on the backdrop", (drawer: HTMLElement) => drawer.parentElement!],
+    // The drawer sits in a portal now (T-261), so its parent is <body>, which is inert. The backdrop is the overlay.
+    ["on the backdrop", () => document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!],
   ])("keeps the Tab trap and Esc after a blank click %s (BUG-011, AC-020-89)", async (_, blank) => {
     const { user, opener, drawer } = await open();
     const first = within(drawer).getByRole("tab", { name: "Tất cả bộ lọc" });
