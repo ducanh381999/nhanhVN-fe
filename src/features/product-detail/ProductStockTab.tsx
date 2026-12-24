@@ -2,7 +2,11 @@
 
 /** Tab "Tồn kho": one row per store, a store without stock shows 0 (AC-020-60). */
 import React from "react";
-import { Spinner } from "@/components/ui/spinner";
+import { PackageX, Warehouse } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Td, Th, Tr } from "@/components/ui/table";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import type { ProductDetail } from "@/features/product-form/types";
 import { formatQty } from "@/lib/format/number";
@@ -15,13 +19,20 @@ const COLUMNS = [
   ["qtyAvailable", "Có thể bán"],
 ] as const;
 
+const CARD = "rounded-card border border-line bg-surface-card";
+const TABLE_LABEL = "Tồn kho theo cửa hàng";
+
 export function ProductStockTab({ product }: { product: ProductDetail }) {
   const { depots, status } = useDepotFilter();
 
   if (product.productType === "service") {
-    return <p className="text-sm text-gray-600">Không quản lý tồn kho</p>;
+    return (
+      <div className={CARD}>
+        <EmptyState icon={<PackageX strokeWidth={1.5} className="size-5" />} title="Không quản lý tồn kho" />
+      </div>
+    );
   }
-  if (status === "loading") return <Spinner />;
+  if (status === "loading") return <SkeletonRows rows={3} />;
 
   const known = new Set(depots.map((d) => d.id));
   const rows = [
@@ -39,34 +50,49 @@ export function ProductStockTab({ product }: { product: ProductDetail }) {
   return (
     <div className="space-y-2">
       {status === "error" && (
-        <p role="alert" className="text-sm text-danger-700">
+        <Alert variant="error">
           Không tải được danh sách cửa hàng; chỉ hiển thị cửa hàng đã có số liệu tồn kho.
-        </p>
+        </Alert>
       )}
       {rows.length === 0 ? (
-        <p className="text-sm text-gray-600">Chưa có tồn kho</p>
+        <div className={CARD}>
+          <EmptyState icon={<Warehouse strokeWidth={1.5} className="size-5" />} title="Chưa có tồn kho" />
+        </div>
       ) : (
-        <div className="overflow-x-auto rounded border border-gray-200 bg-white">
-          <table className="w-full text-sm">
-            <caption className="sr-only">Tồn kho theo cửa hàng</caption>
+        // A named, focusable region so a keyboard user can scroll the table sideways (axe
+        // scrollable-region-focusable). `relative`: sr-only text inside an overflow container is
+        // clipped only when the container is its containing block. The shared Table cannot give
+        // its container a role or a tab stop yet (change P-1 is held), so its classes are repeated.
+        <div
+          role="region"
+          tabIndex={0}
+          aria-label={TABLE_LABEL}
+          className="relative overflow-x-auto rounded-card border border-line bg-surface-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <table className="w-full text-sm text-text">
+            <caption className="sr-only">{TABLE_LABEL}</caption>
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold text-gray-600">
-                <th scope="col" className="px-3 py-2 text-left">Cửa hàng</th>
+              <tr className="h-row border-b border-line">
+                <Th className="whitespace-nowrap">Cửa hàng</Th>
                 {COLUMNS.map(([key, label]) => (
-                  <th key={key} scope="col" className="px-3 py-2 text-right">{label}</th>
+                  <Th key={key} numeric className="whitespace-nowrap">
+                    {label}
+                  </Th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} className="border-b border-gray-100">
-                  <th scope="row" className="px-3 py-2 text-left font-medium text-gray-900">{row.name}</th>
+                <Tr key={row.id}>
+                  <Th scope="row" className="min-w-32 bg-transparent py-2 wrap-anywhere text-text">
+                    {row.name}
+                  </Th>
                   {COLUMNS.map(([key]) => (
-                    <td key={key} className="px-3 py-2 text-right tabular-nums text-gray-700">
+                    <Td key={key} numeric className="py-2">
                       {formatQty(row.stock?.[key] ?? 0)}
-                    </td>
+                    </Td>
                   ))}
-                </tr>
+                </Tr>
               ))}
             </tbody>
           </table>

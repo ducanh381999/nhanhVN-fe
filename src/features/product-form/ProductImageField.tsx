@@ -105,17 +105,18 @@ export function ProductImageField({ fileId, imageUrl, onChange, onUploadingChang
 
   return (
     <div>
-      <div className="flex min-h-24 flex-wrap items-center justify-center gap-3 rounded border border-dashed border-gray-300 bg-gray-50 p-4">
+      {/* `relative`: the file input below is sr-only (absolute), so it must sit inside this box. */}
+      <div className="relative flex min-h-24 flex-wrap items-center justify-center gap-3 rounded-control border border-dashed border-line-strong bg-surface-page p-4">
         {preview && preview !== broken ? (
           // eslint-disable-next-line @next/next/no-img-element -- blob: preview or legacy address
           <img
             src={preview}
             alt="Ảnh sản phẩm đã chọn"
-            className="h-20 w-20 rounded object-cover"
+            className="size-20 rounded-control object-cover"
             onError={() => setBroken(preview)}
           />
         ) : (
-          hasImage && <span className="text-sm text-gray-500">Chưa xem được ảnh</span>
+          hasImage && <span className="text-sm text-text-2">Chưa xem được ảnh</span>
         )}
         <input
           ref={inputRef}
@@ -135,7 +136,7 @@ export function ProductImageField({ fileId, imageUrl, onChange, onUploadingChang
           variant="ghost"
           loading={uploading}
           aria-describedby={shownError ? "product-image-error" : undefined}
-          className="text-primary-600"
+          className="text-accent-ink hover:text-accent-ink"
           onClick={() => inputRef.current?.click()}
         >
           Upload ảnh sản phẩm
@@ -156,7 +157,7 @@ export function ProductImageField({ fileId, imageUrl, onChange, onUploadingChang
           </Button>
         )}
       </div>
-      <p className="mt-1 text-xs text-gray-500">JPEG, PNG hoặc WebP, tối đa 2 MB.</p>
+      <p className="mt-2 text-sm text-text-2">JPEG, PNG hoặc WebP, tối đa 2 MB.</p>
       <FieldError id="product-image-error" message={shownError} />
     </div>
   );
