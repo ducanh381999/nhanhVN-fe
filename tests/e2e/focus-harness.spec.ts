@@ -111,4 +111,47 @@ test.describe("expectVisibleFocus self-check", () => {
     await page.setContent(dateMarkup("input:focus-within"));
     expect(await failureOf(page, 6)).toBeNull();
   });
+
+  // T-291 after escalation (HO-229): with `maxStops` 4 the walk ends on the calendar-icon stop of
+  // the date input, so the last read is the `release` one. There `blur()` does not take focus off
+  // the input (`document.activeElement` stays on it and `:focus-within` stays true), so a correct
+  // ring on `:focus-within` would be reported as missing. The helper then moves focus to a
+  // temporary sibling for that one read and gives it back.
+  test("a walk that ends on the calendar-icon stop of a date input with a ring on :focus-within passes", async ({
+    page,
+  }) => {
+    await page.setContent(dateMarkup("input:focus-within"));
+    expect(await failureOf(page, 4)).toBeNull();
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("INPUT");
+    expect(
+      await page.evaluate(() => document.querySelectorAll('[tabindex="-1"]').length),
+      "the temporary sibling must be removed",
+    ).toBe(0);
+  });
+
+  test("a walk that ends on the calendar-icon stop still reports a ring on :focus only", async ({ page }) => {
+    await page.setContent(dateMarkup("input:focus"));
+    const message = await failureOf(page, 4);
+    expect(message, "the sentinel must not hide a missing ring on the last stop").not.toBeNull();
+    expect(message).toContain("input");
+  });
+
+  // A dialog or drawer pulls focus back when it moves outside its container
+  // (`@radix-ui/react-focus-scope`). The listener below does the same, so the temporary element must
+  // sit inside the container, next to the input.
+  test("the same walk passes inside a focus trap", async ({ page }) => {
+    await page.setContent(
+      `<div id="trap">${dateMarkup("input:focus-within")}</div>
+       <script>
+         (() => {
+           const trap = document.getElementById("trap");
+           const input = trap.querySelector("input");
+           document.addEventListener("focusin", (event) => {
+             if (!trap.contains(event.target)) input.focus();
+           });
+         })();
+       </script>`,
+    );
+    expect(await failureOf(page, 4)).toBeNull();
+  });
 });
