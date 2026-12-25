@@ -322,7 +322,7 @@ describe("CustomerListScreen — open detail panel (AC-017-16)", () => {
     await user.click(screen.getByText("Nguyễn Thị Lan"));
 
     await waitFor(() => {
-      expect(screen.getByRole("complementary", { name: /chi tiết khách hàng/i })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: /chi tiết khách hàng/i })).toBeInTheDocument();
     });
   });
 });
@@ -339,8 +339,8 @@ describe("CustomerDetailPanel — loading state", () => {
         onEdit={vi.fn()}
       />,
     );
-    // The panel (aside) is immediately visible
-    expect(screen.getByRole("complementary")).toBeInTheDocument();
+    // The panel (the shared modal drawer, role dialog) is immediately visible
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
 
