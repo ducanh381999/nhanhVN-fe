@@ -374,7 +374,7 @@ describe("Customer detail panel: the shared modal drawer (AC-007-19, -20, -24)",
     expect(title?.tagName).toBe("H3");
     expect(title).toHaveTextContent("Chi tiết khách hàng");
     const name = await within(dialog).findByRole("heading", { level: 2, name: "Nguyễn Thị Lan" });
-    expect(name).toHaveClass("truncate", "text-lg", "font-medium", "text-text");
+    expect(name).toHaveClass("wrap-anywhere", "text-lg", "font-medium", "text-text");
     expect(within(dialog).getByText("KH00001", { selector: "p" })).toHaveClass("font-mono", "text-text-2");
   });
 

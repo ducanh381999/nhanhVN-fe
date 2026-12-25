@@ -153,7 +153,7 @@ export function CustomerDetailPanel({
           <div className="min-w-0">
             {status === "success" && data ? (
               <>
-                <h2 className="truncate text-lg font-medium text-text">{data.name}</h2>
+                <h2 className="wrap-anywhere text-lg font-medium text-text">{data.name}</h2>
                 <p className="font-mono text-xs tabular-nums text-text-2">{data.code}</p>
               </>
             ) : status === "loading" ? (

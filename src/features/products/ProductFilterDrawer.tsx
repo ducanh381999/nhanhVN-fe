@@ -301,9 +301,11 @@ export function ProductFilterDrawer({
 
         <form id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-all`} onSubmit={submit} noValidate>
           {/*
-            One column, two from sm, three from lg (VL-15). The two ranges do not overlap on purpose:
-            globals.css mixes px (lg) and rem (sm) breakpoints, so Tailwind emits the lg rules before the
-            sm rules, and a plain sm:grid-cols-2 would beat lg:grid-cols-3 at 1280 (T-261 host run).
+            One column, two from sm, three from lg (VL-15). The two ranges do not overlap on purpose,
+            so the result does not depend on the order the rules are emitted in. Every breakpoint is in
+            rem now (T-289 R-3 removed the px overrides from globals.css that once made Tailwind emit
+            the lg rules before the sm rules and let a plain sm:grid-cols-2 beat lg:grid-cols-3 at
+            1280, T-261 host run). The e2e check at 1280 (products-list spec) still measures three columns.
           */}
           <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 py-6 sm:max-lg:grid-cols-2 lg:grid-cols-3">
             {selectField(

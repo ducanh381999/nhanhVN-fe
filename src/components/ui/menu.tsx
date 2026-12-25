@@ -113,7 +113,7 @@ export function Menu({ trigger, panelClassName = "w-44", children }: MenuProps) 
 }
 
 const ITEM_CLASS =
-  "block w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-base text-text hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-text-3 data-[disabled]:hover:bg-transparent data-[highlighted]:bg-surface-raised";
+  "block w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-base text-text hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[disabled]:cursor-not-allowed data-[disabled]:text-text-3 data-[disabled]:hover:bg-transparent data-[highlighted]:bg-surface-raised";
 
 export interface MenuItemProps
   extends Omit<React.ComponentPropsWithoutRef<typeof DropdownMenuItem>, "asChild" | "role"> {

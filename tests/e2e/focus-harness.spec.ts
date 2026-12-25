@@ -84,4 +84,31 @@ test.describe("expectVisibleFocus self-check", () => {
     expect(await failureOf(page, 2)).toBeNull();
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Hai");
   });
+
+  // BUG-025 (T-291 S-1): a native date input has four Tab stops on one element, three segments and
+  // the calendar icon. On the calendar-icon stop `:focus` no longer matches (focus is in the
+  // browser's shadow tree) and only `:focus-within` does. These two cases are those of the probe
+  // `qa/scripts/T-266-focus-helper-date-probe.spec.ts`. The walk is: Tab 1..4 the date input,
+  // Tab 5 the button, Tab 6 leaves the page.
+  const dateMarkup = (ringSelector: string) => `
+    <style>
+      input, button { border: 1px solid gray; outline: none; }
+      ${ringSelector} { box-shadow: 0 0 0 2px blue; }
+      button:focus-visible { box-shadow: 0 0 0 2px blue; }
+    </style>
+    <input type="date" aria-label="Ngày sinh">
+    <button>Sau</button>`;
+
+  test("reports a date input whose ring is on :focus only (the calendar-icon stop has no ring)", async ({ page }) => {
+    await page.setContent(dateMarkup("input:focus"));
+    const message = await failureOf(page, 6);
+    expect(message, "the helper must judge every stop of the date input, the calendar icon included").not.toBeNull();
+    expect(message).toContain("input");
+    expect(message).not.toContain("Sau");
+  });
+
+  test("passes a date input whose ring is on :focus-within (every stop has a ring)", async ({ page }) => {
+    await page.setContent(dateMarkup("input:focus-within"));
+    expect(await failureOf(page, 6)).toBeNull();
+  });
 });

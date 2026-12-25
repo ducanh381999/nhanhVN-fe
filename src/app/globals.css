@@ -260,7 +260,11 @@
   --spacing-row: 36px;
   --spacing-row-compact: 32px;
 
-  /* Breakpoints: desktop-first at 1280px+ (Q2 PO decision) */
+  /*
+   * Breakpoints: none declared here. Tailwind's rem defaults apply (sm 40rem, md 48rem, lg 64rem,
+   * xl 80rem, 2xl 96rem), so every media rule sorts by width in one unit (T-289 R-3, O-27).
+   * Desktop-first at 1280px+ (Q2 PO decision) is the xl width at the default root size.
+   */
 }
 
 /* Easing: static so the variable is always emitted; the animate-* tokens above read it. */
