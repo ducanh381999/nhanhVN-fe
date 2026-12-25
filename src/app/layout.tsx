@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { MockProvider } from "@/lib/mock/MockProvider";
 import { ConditionalAppShell } from "@/components/layout/conditional-app-shell";
+import { plexMono, plexSans } from "./fonts/fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi">
+    <html lang="vi" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body>
         <AuthProvider>
           <MockProvider>

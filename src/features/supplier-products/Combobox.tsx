@@ -6,6 +6,8 @@
  * the active option and keyboard handling. Option text is rendered as text.
  */
 import React, { useId, useState } from "react";
+import { inputClasses } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export interface ComboboxProps<T> {
   label: string;
@@ -89,10 +91,10 @@ export function Combobox<T>({
 
   return (
     <div className="relative">
-      <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-gray-700">
+      <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-text-2">
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-1 text-danger-600">
+          <span aria-hidden="true" className="ml-1 text-danger">
             *
           </span>
         )}
@@ -134,27 +136,27 @@ export function Combobox<T>({
           onBlurText?.();
         }}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded border border-gray-300 bg-white px-3 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+        className={inputClasses("md")}
       />
       <ul
         id={listId}
         role="listbox"
         aria-label={label}
         hidden={!expanded}
-        className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded border border-gray-200 bg-white py-1 text-sm shadow-md"
+        className="absolute z-(--layer-dropdown) mt-1 max-h-60 w-full overflow-auto rounded-control border border-line bg-surface-card p-1 text-base shadow-float"
       >
         {expanded && loading && (
-          <li role="presentation" className="px-3 py-2 text-gray-500">
+          <li role="presentation" className="px-3 py-2 text-text-3">
             Đang tải...
           </li>
         )}
         {expanded && !loading && loadError && (
-          <li role="presentation" className="px-3 py-2 text-danger-600">
+          <li role="presentation" className="px-3 py-2 text-danger">
             Không tải được danh sách.
           </li>
         )}
         {expanded && !loading && !loadError && items.length === 0 && (
-          <li role="presentation" className="px-3 py-2 text-gray-500">
+          <li role="presentation" className="px-3 py-2 text-text-3">
             {emptyText}
           </li>
         )}
@@ -173,14 +175,17 @@ export function Combobox<T>({
                 choose(item);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer px-3 py-1.5 ${i === active ? "bg-primary-50 text-primary-800" : "text-gray-800"}`}
+              className={cn(
+                "cursor-pointer rounded-sm px-3 py-1.5 text-text",
+                i === active && "bg-accent-subtle",
+              )}
             >
               {getLabel(item)}
             </li>
           ))}
       </ul>
       {error && (
-        <p id={`${uid}-error`} role="alert" className="mt-0.5 text-xs text-danger-600">
+        <p id={`${uid}-error`} role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       )}

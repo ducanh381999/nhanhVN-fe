@@ -6,7 +6,10 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
+import { buttonClasses } from "@/components/ui/button";
 import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import { RangePagination } from "@/features/suppliers/RangePagination";
 import { ApiError } from "@/lib/api/client";
@@ -161,10 +164,7 @@ export function CategoryListScreen() {
     <PageContainer
       title="Danh mục"
       actions={
-        <Link
-          href="/products/categories/new"
-          className="inline-flex h-9 items-center rounded bg-green-700 px-4 text-sm font-medium text-white hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
-        >
+        <Link href="/products/categories/new" className={buttonClasses("primary")}>
           Thêm mới
         </Link>
       }
@@ -192,22 +192,21 @@ export function CategoryListScreen() {
           }}
         />
       </div>
-      <p role="status" aria-live="polite" className="min-h-5 text-sm text-green-700">
+      <p role="status" aria-live="polite" className="flex min-h-5 items-center gap-1 text-sm text-success">
+        {notice && <Check aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />}
         {notice}
       </p>
-      {actionError && (
-        <p role="alert" className="text-sm text-danger-600">
-          {actionError}
-        </p>
-      )}
+      {actionError && <Alert variant="error">{actionError}</Alert>}
       {blockedLines && (
-        <div role="alert" className="rounded border border-danger-600 p-3 text-sm text-danger-600">
+        <Alert variant="error">
           <ul className="list-inside list-disc">
             {blockedLines.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} className="wrap-anywhere">
+                {line}
+              </li>
             ))}
           </ul>
-        </div>
+        </Alert>
       )}
       <CategoryTable
         status={status}

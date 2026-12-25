@@ -1,4 +1,6 @@
 import React, { useId } from "react";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface SelectOption {
   value: string;
@@ -14,12 +16,17 @@ export interface SelectProps {
   multiple?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Lets a visible `<label htmlFor>` name the select; the generated id stays the default. */
+  id?: string;
   "aria-label"?: string;
+  /** Id of the element that describes the select, such as its error message. */
+  "aria-describedby"?: string;
+  "aria-invalid"?: React.AriaAttributes["aria-invalid"];
 }
 
 const sizeClasses: Record<NonNullable<SelectProps["size"]>, string> = {
-  sm: "h-8 text-sm px-2 pr-8",
-  md: "h-9 text-sm px-3 pr-8",
+  sm: "h-row-compact text-sm px-2 pr-8",
+  md: "h-row text-base px-3 pr-8",
 };
 
 export function Select({
@@ -31,9 +38,13 @@ export function Select({
   multiple = false,
   disabled = false,
   className = "",
+  id: idProp,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: SelectProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     if (!onChange) return;
@@ -64,16 +75,16 @@ export function Select({
         value={selectValue}
         onChange={handleChange}
         aria-label={ariaLabel}
-        className={[
-          "w-full appearance-none rounded border border-gray-300 bg-white",
-          "outline-none transition-colors",
-          "focus:border-primary-500 focus:ring-1 focus:ring-primary-500",
-          "disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed",
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
+        className={cn(
+          "w-full appearance-none rounded-control border border-line-strong bg-surface-card text-text",
+          "outline-none transition-colors duration-(--dur-hover) ease-ui",
+          "focus:border-ring focus:ring-1 focus:ring-ring",
+          "disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-text-3",
           sizeClasses[size],
           className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        )}
       >
         {placeholder && (
           <option value="" disabled>
@@ -87,12 +98,11 @@ export function Select({
         ))}
       </select>
       {!multiple && (
-        <span
+        <ChevronDown
           aria-hidden="true"
-          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400"
-        >
-          ▾
-        </span>
+          strokeWidth={1.5}
+          className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-text-3"
+        />
       )}
     </div>
   );

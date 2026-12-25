@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
@@ -26,11 +27,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Dialog title={title} dismissable={!pending} onClose={onCancel}>
-      <p className="mt-2 text-sm text-gray-700">{message}</p>
+      {/* wrap-anywhere: a name with no space (60 characters or more) must not widen the dialog (BUG-027, P-1). */}
+      <p className="mt-2 text-base text-text-2 wrap-anywhere">{message}</p>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-danger-600">
+        <Alert variant="error" className="mt-2">
           {error}
-        </p>
+        </Alert>
       )}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="secondary" disabled={pending} onClick={onCancel}>

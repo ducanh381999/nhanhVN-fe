@@ -6,8 +6,12 @@
  */
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
 import type { SupplierListItem } from "@/features/suppliers/types";
 import { useApiClient } from "@/lib/api/use-api-client";
 import type { ApiError } from "@/lib/api/client";
@@ -20,6 +24,14 @@ import type { SelectableProduct } from "./types";
 type AfterSave = "continue" | "list";
 
 const LIST_PATH = "/products/supplier-products";
+
+/** The one card: a raised surface with one padding. */
+const CARD = "min-w-0 space-y-4 rounded-card border border-line bg-surface-card p-4 sm:p-5";
+const LABEL = "text-sm font-medium text-text-2";
+/** Radio: the shared checkbox look (accent, ring) on a 36 px click target, as in the customer form. */
+const RADIO_LABEL = "inline-flex min-h-row cursor-pointer items-center gap-2 text-base text-text";
+const RADIO =
+  "size-4 accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -138,7 +150,6 @@ export function SupplierProductForm() {
   }
 
   const selectedIds = new Set(selected.map((p) => p.id));
-  const cardClass = "rounded border border-gray-200 bg-white p-4 space-y-4";
 
   return (
     <PageContainer
@@ -149,19 +160,16 @@ export function SupplierProductForm() {
         { label: "Thêm mới" },
       ]}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} noValidate>
-        {submitError && (
-          <div role="alert" className="mb-4 rounded border border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700">
-            {submitError}
-          </div>
-        )}
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
+        {submitError && <Alert variant="error">{submitError}</Alert>}
+        {/* The message holds the supplier's name: a long unbroken name wraps inside the banner. */}
         {success && (
-          <div role="status" className="mb-4 rounded border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800">
-            {success}
-          </div>
+          <Alert variant="success">
+            <span className="wrap-anywhere">{success}</span>
+          </Alert>
         )}
-        <section aria-labelledby="spf-card-info" className={cardClass}>
-          <h3 id="spf-card-info" className="text-base font-semibold text-gray-900">
+        <section aria-labelledby="spf-card-info" className={CARD}>
+          <h3 id="spf-card-info" className="text-lg font-medium text-text">
             Thông tin
           </h3>
           <SupplierPicker
@@ -178,76 +186,82 @@ export function SupplierProductForm() {
             reloadKey={reloadKey}
           />
           <div>
-            <h4 id="spf-selected-title" className="mb-1 text-sm font-medium text-gray-700">
+            <h4 id="spf-selected-title" className={`mb-1 ${LABEL}`}>
               Sản phẩm đã chọn
             </h4>
+            {/* A `ul` with role="alert" lost its list role, so axe flagged its `li` children (rule listitem): the messages are paragraphs. */}
             {productErrors.length > 0 && (
-              <ul role="alert" className="mb-1 space-y-0.5 text-xs text-danger-600">
+              <div id="spf-selected-errors" role="alert" className="mb-1 space-y-1 text-xs text-danger">
                 {productErrors.map((m, i) => (
-                  <li key={i}>{m}</li>
+                  <p key={i}>{m}</p>
                 ))}
-              </ul>
+              </div>
             )}
-            <div className="overflow-x-auto rounded border border-gray-200">
-              <table aria-labelledby="spf-selected-title" className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600">
-                    <th scope="col" className="px-3 py-2 text-left">Mã</th>
-                    <th scope="col" className="px-3 py-2 text-left">Tên</th>
-                    <th scope="col" className="w-12 px-3 py-2">
-                      <span className="sr-only">Xóa</span>
-                    </th>
+            {/* The shared Table: a named, focusable, `relative` scroll region around the table (R-4). */}
+            <Table
+              label="Sản phẩm đã chọn"
+              aria-labelledby="spf-selected-title"
+              aria-describedby={productErrors.length > 0 ? "spf-selected-errors" : undefined}
+            >
+              <THead>
+                <tr className="h-row border-b border-line">
+                  <Th>Mã</Th>
+                  <Th>Tên</Th>
+                  <Th className="w-12">
+                    <span className="sr-only">Xóa</span>
+                  </Th>
+                </tr>
+              </THead>
+              <TBody>
+                {selected.length === 0 ? (
+                  <tr>
+                    <Td colSpan={3} className="py-4 text-center text-text-2">
+                      Chưa chọn sản phẩm nào
+                    </Td>
                   </tr>
-                </thead>
-                <tbody>
-                  {selected.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="px-3 py-4 text-center text-gray-500">
-                        Chưa chọn sản phẩm nào
-                      </td>
-                    </tr>
-                  ) : (
-                    selected.map((p) => (
-                      <tr
-                        key={p.id}
-                        data-conflict={conflictCodes.includes(p.code) ? "true" : undefined}
-                        className={`border-b border-gray-100 ${conflictCodes.includes(p.code) ? "bg-danger-50" : ""}`}
-                      >
-                        <td className="px-3 py-2 font-mono text-xs text-gray-700">{p.code}</td>
-                        <td className="px-3 py-2 text-gray-800">{p.name}</td>
-                        <td className="px-3 py-2 text-right">
-                          <button
-                            type="button"
-                            aria-label={`Bỏ chọn ${p.code}`}
-                            className="rounded px-2 py-1 text-gray-600 hover:bg-gray-100 hover:text-danger-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                            onClick={() => removeProduct(p.id)}
-                          >
-                            <span aria-hidden="true">🗑</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                ) : (
+                  selected.map((p) => (
+                    <Tr
+                      key={p.id}
+                      data-conflict={conflictCodes.includes(p.code) ? "true" : undefined}
+                      className={conflictCodes.includes(p.code) ? "bg-danger-tint" : undefined}
+                    >
+                      <Td code className="whitespace-nowrap text-text-2">
+                        {p.code}
+                      </Td>
+                      <Td className="min-w-40 wrap-anywhere">{p.name}</Td>
+                      <Td className="text-right">
+                        <IconButton
+                          aria-label={`Bỏ chọn ${p.code}`}
+                          className="hover:text-danger"
+                          icon={<Trash2 aria-hidden="true" strokeWidth={1.5} className="size-4" />}
+                          onClick={() => removeProduct(p.id)}
+                        />
+                      </Td>
+                    </Tr>
+                  ))
+                )}
+              </TBody>
+            </Table>
           </div>
           <fieldset>
-            <legend className="mb-1 text-sm font-medium text-gray-700">Sau khi lưu</legend>
-            <div className="flex gap-6 text-sm text-gray-700">
-              <label className="flex items-center gap-2">
+            <legend className={`mb-1 ${LABEL}`}>Sau khi lưu</legend>
+            <div className="flex flex-wrap gap-x-6">
+              <label className={RADIO_LABEL}>
                 <input
                   type="radio"
                   name="after-save"
+                  className={RADIO}
                   checked={afterSave === "continue"}
                   onChange={() => setAfterSave("continue")}
                 />
                 Tiếp tục thêm
               </label>
-              <label className="flex items-center gap-2">
+              <label className={RADIO_LABEL}>
                 <input
                   type="radio"
                   name="after-save"
+                  className={RADIO}
                   checked={afterSave === "list"}
                   onChange={() => setAfterSave("list")}
                 />
@@ -257,12 +271,9 @@ export function SupplierProductForm() {
           </fieldset>
         </section>
 
-        <div className="mt-6 flex gap-3">
-          <Button
-            type="submit"
-            loading={submitting}
-            className="bg-green-700 hover:bg-green-800 focus-visible:ring-green-600 disabled:bg-green-300"
-          >
+        <div className="flex flex-wrap gap-3">
+          {/* "Lưu" was green and takes the accent (OQ-287-6). */}
+          <Button type="submit" variant="primary" loading={submitting}>
             Lưu
           </Button>
           <Button type="button" variant="secondary" disabled={submitting} onClick={() => router.push(LIST_PATH)}>

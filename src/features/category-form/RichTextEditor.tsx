@@ -13,8 +13,52 @@ import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/r
 import StarterKit from "@tiptap/starter-kit";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Italic,
+  Link as LinkIcon,
+  List,
+  ListOrdered,
+  Minus,
+  Plus,
+  Redo2,
+  Strikethrough,
+  Underline,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 
 const LINK_RE = /^(https?:\/\/|mailto:)/i;
+
+const BLOCK_OPTIONS = [
+  { value: "p", label: "Đoạn văn" },
+  { value: "h1", label: "Tiêu đề 1" },
+  { value: "h2", label: "Tiêu đề 2" },
+  { value: "h3", label: "Tiêu đề 3" },
+];
+
+/**
+ * Class of the editing surface (the contenteditable element). It draws its own 2 px inset ring on
+ * focus, because it is the element that holds focus. Heading sizes come from the type scale; the
+ * link and table borders from the colour tokens.
+ */
+const EDITOR_SURFACE_CLASS = [
+  "min-h-48 px-3 py-2 text-base wrap-anywhere text-text",
+  "focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring",
+  "[&_h1]:text-3xl [&_h1]:font-medium [&_h2]:text-2xl [&_h2]:font-medium [&_h3]:text-lg [&_h3]:font-medium",
+  "[&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6",
+  "[&_a]:text-accent-ink [&_a]:underline",
+  "[&_table]:w-full [&_table]:border-collapse",
+  "[&_td]:border [&_td]:border-line [&_td]:p-2 [&_th]:border [&_th]:border-line [&_th]:p-2",
+].join(" ");
 
 export function createEditorExtensions() {
   return [
@@ -79,13 +123,18 @@ interface ToolButtonProps {
   onClick: () => void;
   pressed?: boolean;
   disabled?: boolean;
-  children: React.ReactNode;
+  /** A lucide icon component; drawn at 16 px with the 1.5 stroke of the icon set. */
+  icon: LucideIcon;
 }
 
-function ToolButton({ label, onClick, pressed, disabled, children }: ToolButtonProps) {
+/**
+ * One toolbar toggle: the shared IconButton (32 px square, ring on focus). The name stays the
+ * Vietnamese label (it was a letter or a symbol such as "B", "⇤", "↶"). The mark of a pressed toggle
+ * is the accent tint, with `aria-pressed` carrying the state for assistive technology.
+ */
+function ToolButton({ label, onClick, pressed, disabled, icon: Icon }: ToolButtonProps) {
   return (
-    <button
-      type="button"
+    <IconButton
       aria-label={label}
       title={label}
       aria-pressed={pressed === undefined ? undefined : pressed}
@@ -93,12 +142,40 @@ function ToolButton({ label, onClick, pressed, disabled, children }: ToolButtonP
       // mousedown default would blur the editor and lose the selection.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`h-8 min-w-8 rounded px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-gray-300 ${
-        pressed ? "bg-primary-100 text-primary-800" : "text-gray-700 hover:bg-gray-100"
-      }`}
+      className={pressed ? "bg-accent-subtle text-accent-ink hover:bg-accent-subtle hover:text-accent-ink" : undefined}
+      icon={<Icon aria-hidden="true" strokeWidth={1.5} className="size-4" />}
+    />
+  );
+}
+
+/** A table command: the shared ghost Button (32 px), a sign icon where the label had "+" or "−", and the same words. */
+function TableButton({
+  label,
+  onClick,
+  disabled,
+  icon: Icon,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  icon?: LucideIcon;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-label={label}
+      disabled={disabled}
+      // mousedown default would blur the editor and lose the selection.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      leftIcon={Icon ? <Icon aria-hidden="true" strokeWidth={1.5} className="size-4" /> : undefined}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -160,118 +237,117 @@ function Toolbar({ editor }: { editor: Editor }) {
   }
 
   return (
-    <div className="border-b border-gray-200 bg-gray-50 p-1">
+    <div className="border-b border-line bg-surface-page p-2">
       <div role="toolbar" aria-label="Định dạng mô tả chi tiết" className="flex flex-wrap items-center gap-1">
-        <select
-          aria-label="Kiểu khối"
-          value={s.block}
-          onChange={(e) => setBlock(e.target.value)}
-          className="h-8 rounded border border-gray-300 bg-white px-2 text-sm"
-        >
-          <option value="p">Đoạn văn</option>
-          <option value="h1">Tiêu đề 1</option>
-          <option value="h2">Tiêu đề 2</option>
-          <option value="h3">Tiêu đề 3</option>
-        </select>
-        <ToolButton label="In đậm" pressed={s.bold} onClick={() => run(editor, (c) => c.toggleBold())}>
-          <strong>B</strong>
-        </ToolButton>
-        <ToolButton label="In nghiêng" pressed={s.italic} onClick={() => run(editor, (c) => c.toggleItalic())}>
-          <em>I</em>
-        </ToolButton>
-        <ToolButton label="Gạch chân" pressed={s.underline} onClick={() => run(editor, (c) => c.toggleUnderline())}>
-          <u>U</u>
-        </ToolButton>
-        <ToolButton label="Gạch ngang" pressed={s.strike} onClick={() => run(editor, (c) => c.toggleStrike())}>
-          <s>S</s>
-        </ToolButton>
-        <ToolButton label="Liên kết" pressed={s.link} onClick={openLink}>
-          Link
-        </ToolButton>
-        <ToolButton label="Danh sách số" pressed={s.ordered} onClick={() => run(editor, (c) => c.toggleOrderedList())}>
-          1.
-        </ToolButton>
-        <ToolButton label="Danh sách chấm" pressed={s.bullet} onClick={() => run(editor, (c) => c.toggleBulletList())}>
-          •
-        </ToolButton>
-        <ToolButton label="Căn trái" pressed={s.left} onClick={() => run(editor, (c) => c.setTextAlign("left"))}>
-          ⇤
-        </ToolButton>
-        <ToolButton label="Căn giữa" pressed={s.center} onClick={() => run(editor, (c) => c.setTextAlign("center"))}>
-          ≡
-        </ToolButton>
-        <ToolButton label="Căn phải" pressed={s.right} onClick={() => run(editor, (c) => c.setTextAlign("right"))}>
-          ⇥
-        </ToolButton>
-        <ToolButton label="Căn đều" pressed={s.justify} onClick={() => run(editor, (c) => c.setTextAlign("justify"))}>
-          ☰
-        </ToolButton>
-        <ToolButton label="Hoàn tác" disabled={!s.canUndo} onClick={() => run(editor, (c) => c.undo())}>
-          ↶
-        </ToolButton>
-        <ToolButton label="Làm lại" disabled={!s.canRedo} onClick={() => run(editor, (c) => c.redo())}>
-          ↷
-        </ToolButton>
+        <div className="w-40">
+          <Select
+            size="sm"
+            aria-label="Kiểu khối"
+            value={s.block}
+            options={BLOCK_OPTIONS}
+            onChange={(v) => setBlock(v as string)}
+          />
+        </div>
+        <ToolButton label="In đậm" icon={Bold} pressed={s.bold} onClick={() => run(editor, (c) => c.toggleBold())} />
+        <ToolButton label="In nghiêng" icon={Italic} pressed={s.italic} onClick={() => run(editor, (c) => c.toggleItalic())} />
+        <ToolButton
+          label="Gạch chân"
+          icon={Underline}
+          pressed={s.underline}
+          onClick={() => run(editor, (c) => c.toggleUnderline())}
+        />
+        <ToolButton label="Gạch ngang" icon={Strikethrough} pressed={s.strike} onClick={() => run(editor, (c) => c.toggleStrike())} />
+        <ToolButton label="Liên kết" icon={LinkIcon} pressed={s.link} onClick={openLink} />
+        <ToolButton
+          label="Danh sách số"
+          icon={ListOrdered}
+          pressed={s.ordered}
+          onClick={() => run(editor, (c) => c.toggleOrderedList())}
+        />
+        <ToolButton
+          label="Danh sách chấm"
+          icon={List}
+          pressed={s.bullet}
+          onClick={() => run(editor, (c) => c.toggleBulletList())}
+        />
+        <ToolButton label="Căn trái" icon={AlignLeft} pressed={s.left} onClick={() => run(editor, (c) => c.setTextAlign("left"))} />
+        <ToolButton
+          label="Căn giữa"
+          icon={AlignCenter}
+          pressed={s.center}
+          onClick={() => run(editor, (c) => c.setTextAlign("center"))}
+        />
+        <ToolButton label="Căn phải" icon={AlignRight} pressed={s.right} onClick={() => run(editor, (c) => c.setTextAlign("right"))} />
+        <ToolButton
+          label="Căn đều"
+          icon={AlignJustify}
+          pressed={s.justify}
+          onClick={() => run(editor, (c) => c.setTextAlign("justify"))}
+        />
+        <ToolButton label="Hoàn tác" icon={Undo2} disabled={!s.canUndo} onClick={() => run(editor, (c) => c.undo())} />
+        <ToolButton label="Làm lại" icon={Redo2} disabled={!s.canRedo} onClick={() => run(editor, (c) => c.redo())} />
       </div>
       <div role="group" aria-label="Bảng" className="mt-1 flex flex-wrap items-center gap-1">
-        <ToolButton
+        <TableButton
           label="Chèn bảng 3x3"
           onClick={() => run(editor, (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: false }))}
         >
           Bảng 3×3
-        </ToolButton>
-        <ToolButton label="Thêm hàng" disabled={!s.inTable} onClick={() => run(editor, (c) => c.addRowAfter())}>
-          + Hàng
-        </ToolButton>
-        <ToolButton label="Xóa hàng" disabled={!s.inTable} onClick={() => run(editor, (c) => c.deleteRow())}>
-          − Hàng
-        </ToolButton>
-        <ToolButton label="Thêm cột" disabled={!s.inTable} onClick={() => run(editor, (c) => c.addColumnAfter())}>
-          + Cột
-        </ToolButton>
-        <ToolButton label="Xóa cột" disabled={!s.inTable} onClick={() => run(editor, (c) => c.deleteColumn())}>
-          − Cột
-        </ToolButton>
-        <ToolButton label="Xóa bảng" disabled={!s.inTable} onClick={() => run(editor, (c) => c.deleteTable())}>
+        </TableButton>
+        <TableButton label="Thêm hàng" icon={Plus} disabled={!s.inTable} onClick={() => run(editor, (c) => c.addRowAfter())}>
+          Hàng
+        </TableButton>
+        <TableButton label="Xóa hàng" icon={Minus} disabled={!s.inTable} onClick={() => run(editor, (c) => c.deleteRow())}>
+          Hàng
+        </TableButton>
+        <TableButton label="Thêm cột" icon={Plus} disabled={!s.inTable} onClick={() => run(editor, (c) => c.addColumnAfter())}>
+          Cột
+        </TableButton>
+        <TableButton label="Xóa cột" icon={Minus} disabled={!s.inTable} onClick={() => run(editor, (c) => c.deleteColumn())}>
+          Cột
+        </TableButton>
+        <TableButton label="Xóa bảng" disabled={!s.inTable} onClick={() => run(editor, (c) => c.deleteTable())}>
           Xóa bảng
-        </ToolButton>
+        </TableButton>
       </div>
       {linkOpen && (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            aria-label="Địa chỉ liên kết"
-            value={linkUrl}
-            onChange={(e) => {
-              setLinkUrl(e.target.value);
-              setLinkError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                applyLink();
-              } else if (e.key === "Escape") {
-                setLinkOpen(false);
-              }
-            }}
-            placeholder="https://"
-            className="h-8 w-64 rounded border border-gray-300 px-2 text-sm"
-          />
-          <button type="button" onClick={applyLink} className="h-8 rounded bg-primary-600 px-3 text-sm text-white">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="w-64 max-w-full">
+            <Input
+              size="sm"
+              aria-label="Địa chỉ liên kết"
+              value={linkUrl}
+              onChange={(e) => {
+                setLinkUrl(e.target.value);
+                setLinkError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyLink();
+                } else if (e.key === "Escape") {
+                  setLinkOpen(false);
+                }
+              }}
+              placeholder="https://"
+            />
+          </div>
+          <Button type="button" variant="primary" size="sm" onClick={applyLink}>
             Áp dụng
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => {
               run(editor, (c) => c.extendMarkRange("link").unsetLink());
               setLinkOpen(false);
             }}
-            className="h-8 rounded border border-gray-300 px-3 text-sm"
           >
             Gỡ liên kết
-          </button>
+          </Button>
           {linkError && (
-            <p role="alert" className="text-xs text-danger-600">
+            <p role="alert" className="wrap-anywhere text-xs text-danger">
               {linkError}
             </p>
           )}
@@ -309,8 +385,7 @@ export function RichTextEditor({ value, onChange, invalid, describedBy }: RichTe
         "aria-label": "Mô tả chi tiết",
         ...(invalid ? { "aria-invalid": "true" } : {}),
         ...(describedBy ? { "aria-describedby": describedBy } : {}),
-        class:
-          "min-h-48 px-3 py-2 text-sm outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary-700 [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-gray-300 [&_td]:p-1 [&_th]:border [&_th]:border-gray-300 [&_th]:p-1",
+        class: EDITOR_SURFACE_CLASS,
       },
     },
     onUpdate: ({ editor: e }) => {
@@ -319,14 +394,16 @@ export function RichTextEditor({ value, onChange, invalid, describedBy }: RichTe
   });
 
   return (
-    <div className="rounded border border-gray-300 bg-white focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500">
+    // No ring on the wrapper: the editing surface and every toolbar control draw their own, so the
+    // element that holds focus is the one that shows it.
+    <div className="overflow-hidden rounded-control border border-line-strong bg-surface-card">
       {editor ? (
         <>
           <Toolbar editor={editor} />
           <EditorContent editor={editor} />
         </>
       ) : (
-        <div role="status" className="px-3 py-2 text-sm text-gray-500">
+        <div role="status" className="px-3 py-2 text-sm text-text-2">
           Đang tải trình soạn thảo...
         </div>
       )}

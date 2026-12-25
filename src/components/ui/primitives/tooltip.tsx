@@ -46,7 +46,7 @@ function TooltipContent({
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
-        className={cn("z-50", className)}
+        className={cn("z-(--layer-tooltip)", className)}
         {...props}
       >
         {children}

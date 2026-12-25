@@ -7,6 +7,7 @@
 import React from "react";
 import { useParams } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { getCustomer } from "@/features/customers/customers-api";
@@ -29,9 +30,14 @@ export default function EditCustomerPage() {
           role="status"
           aria-label="Đang tải..."
           aria-busy="true"
-          className="flex items-center gap-2 text-sm text-gray-500"
+          className="flex items-center gap-2 text-sm text-text-2"
         >
-          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          {/* Same look as the shared Spinner; the status region around it carries the name. */}
+          <span
+            aria-hidden="true"
+            data-essential-motion
+            className="inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent"
+          />
           Đang tải thông tin khách hàng...
         </div>
       </PageContainer>
@@ -41,17 +47,21 @@ export default function EditCustomerPage() {
   if (status === "error" || !data) {
     return (
       <PageContainer title="Sửa khách hàng">
-        <div className="text-sm text-danger-600">
+        <Alert
+          variant="error"
+          action={
+            <Button variant="secondary" size="sm" onClick={retry}>
+              Thử lại
+            </Button>
+          }
+        >
           <p>Không tải được thông tin khách hàng.</p>
           {error?.problem?.traceId && (
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 font-mono text-xs text-text-2">
               Trace: {error.problem.traceId}
             </p>
           )}
-          <Button variant="secondary" size="sm" className="mt-3" onClick={retry}>
-            Thử lại
-          </Button>
-        </div>
+        </Alert>
       </PageContainer>
     );
   }

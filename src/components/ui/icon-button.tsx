@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { cn } from "@/lib/utils";
 import { Tooltip } from "./tooltip";
 
 export interface IconButtonProps
@@ -17,14 +18,14 @@ const variantClasses: Record<
   string
 > = {
   ghost:
-    "bg-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-gray-400",
+    "bg-transparent text-text-2 hover:bg-surface-raised hover:text-text",
   outline:
-    "border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 focus-visible:ring-gray-400",
+    "border border-line-strong bg-surface-card text-text-2 hover:bg-surface-raised hover:text-text",
 };
 
 const sizeClasses: Record<NonNullable<IconButtonProps["size"]>, string> = {
-  sm: "h-7 w-7",
-  md: "h-8 w-8",
+  sm: "size-7",
+  md: "size-8",
 };
 
 export function IconButton({
@@ -39,16 +40,14 @@ export function IconButton({
     <button
       type="button"
       {...rest}
-      className={[
-        "inline-flex items-center justify-center rounded transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
+      className={cn(
+        "inline-flex items-center justify-center rounded-control transition-colors duration-(--dur-hover) ease-ui",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
         "disabled:cursor-not-allowed disabled:opacity-50",
         variantClasses[variant],
         sizeClasses[size],
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
       {icon}
     </button>

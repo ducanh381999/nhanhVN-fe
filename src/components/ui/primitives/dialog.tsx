@@ -4,6 +4,7 @@
  * Vendored from shadcn/ui (dialog) and trimmed to what `ui/dialog.tsx` uses.
  * Behaviour comes from Radix (portal, focus trap, inert background, scroll lock,
  * Escape, focus return); the look is passed in by the wrapper (ADR-026, ADR-027).
+ * Stacking uses the --layer-modal token from globals.css.
  */
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -20,7 +21,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50", className)}
+      className={cn("fixed inset-0 z-(--layer-modal)", className)}
       {...props}
     />
   );
@@ -39,7 +40,7 @@ function DialogContent({
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        className={cn("fixed z-50 outline-none", className)}
+        className={cn("fixed z-(--layer-modal) outline-none", className)}
         {...props}
       >
         {children}

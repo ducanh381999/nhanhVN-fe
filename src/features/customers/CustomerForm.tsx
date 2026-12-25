@@ -4,13 +4,21 @@
  * CustomerForm — SCR-018 (add + edit).
  * EP-020 (create), EP-022 (update), EP-023 (groups), EP-019 (referrer search).
  * AC-017-6..15.
+ *
+ * Restyle (T-265, REQ-007 v3): tokens and shared Input, Select, Button and Alert only. The field
+ * order, labels, hints, placeholders, option sets, defaults, validation rules and messages, and
+ * the save and cancel buttons are the ones the code already had (AC-007-24). Each field with an
+ * error is linked to its message (`aria-invalid`, `aria-describedby`) and gets the danger border.
  */
 import React, { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, inputClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useApiClient } from "@/lib/api/use-api-client";
 import {
@@ -34,6 +42,25 @@ export interface CustomerFormProps {
   /** When set, renders in edit mode and calls EP-022. */
   initialData?: CustomerDetail;
   customerId?: string;
+}
+
+// ─── Look ────────────────────────────────────────────────────────────────────
+
+/** Label above a field: 13 / 500, secondary text (the same look as the product form). */
+const LABEL = "mb-1 block text-sm font-medium text-text-2";
+/** Danger border on a field that has an error; it applies only while `aria-invalid` is set. */
+const INVALID = "aria-invalid:border-danger";
+/** The left and the right panel: one raised surface each. */
+const PANEL = "min-w-0 space-y-4 rounded-card border border-line bg-surface-card p-4 sm:p-5";
+
+const SALESPERSON_HINT = "Tên nhân viên (thông tin ghi chú, chưa liên kết tài khoản).";
+
+/** Links a field to its message: `aria-invalid` and `aria-describedby` (the error, else the hint). */
+function fieldProps(id: string, error?: string, hint?: string) {
+  return {
+    "aria-invalid": error ? (true as const) : undefined,
+    "aria-describedby": error ? `${id}-error` : hint ? `${id}-hint` : undefined,
+  };
 }
 
 // ─── Validation ──────────────────────────────────────────────────────────────
@@ -379,6 +406,12 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
 
   const today = new Date().toISOString().slice(0, 10);
 
+  const referrerListOpen = showReferrerDropdown && referrerResults.length > 0;
+
+  const codeHint = isEdit
+    ? "Không thể thay đổi mã sau khi tạo."
+    : "Để trống để tự động tạo.";
+
   return (
     <PageContainer
       title={isEdit ? "Sửa khách hàng" : "Thêm khách hàng mới"}
@@ -387,35 +420,32 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
         { label: isEdit ? "Sửa" : "Thêm mới" },
       ]}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} noValidate>
-        {submitError && (
-          <div
-            role="alert"
-            className="mb-4 rounded border border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700"
-          >
-            {submitError}
-          </div>
-        )}
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
+        {submitError && <Alert variant="error">{submitError}</Alert>}
 
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* ── Left panel ── */}
-          <div className="flex-1 space-y-4">
+          <div className={cn(PANEL, "flex-1")}>
             {/* Loại khách */}
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium text-gray-700">
-                Loại khách{" "}
-                <span aria-hidden="true" className="text-danger-500">
+            <fieldset className="min-w-0">
+              <legend className={LABEL}>
+                Loại khách
+                <span aria-hidden="true" className="ml-1 text-danger">
                   *
                 </span>
               </legend>
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-x-6">
                 {[
                   { value: "retail", label: "Khách lẻ" },
                   { value: "wholesale", label: "Khách buôn" },
                 ].map((opt) => (
                   <label
                     key={opt.value}
-                    className="flex items-center gap-2 text-sm cursor-pointer"
+                    className="inline-flex min-h-row cursor-pointer items-center gap-2 text-base text-text"
                   >
                     <input
                       type="radio"
@@ -423,7 +453,7 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                       value={opt.value}
                       checked={fields.type === opt.value}
                       onChange={() => setField("type", opt.value)}
-                      className="accent-primary-600"
+                      className="size-4 accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                     />
                     {opt.label}
                   </label>
@@ -432,12 +462,14 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
             </fieldset>
 
             {/* Nhóm khách hàng */}
-            <FormField label="Nhóm khách hàng" error={fieldErrors.groupId}>
+            <FormField label="Nhóm khách hàng" htmlFor="field-group" error={fieldErrors.groupId}>
               <Select
+                id="field-group"
                 options={groupOptions}
                 value={fields.groupId}
                 onChange={(v) => setField("groupId", v as string)}
-                aria-label="Nhóm khách hàng"
+                className={INVALID}
+                {...fieldProps("field-group", fieldErrors.groupId)}
               />
             </FormField>
 
@@ -454,6 +486,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 onChange={(e) => setField("name", e.target.value)}
                 maxLength={200}
                 aria-required="true"
+                className={INVALID}
+                {...fieldProps("field-name", fieldErrors.name)}
               />
             </FormField>
 
@@ -461,11 +495,7 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
             <FormField
               label="Mã khách hàng"
               htmlFor="field-code"
-              hint={
-                isEdit
-                  ? "Không thể thay đổi mã sau khi tạo."
-                  : "Để trống để tự động tạo."
-              }
+              hint={codeHint}
               error={fieldErrors.code}
             >
               <Input
@@ -476,8 +506,9 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                   if (!isEdit) setField("code", e.target.value);
                 }}
                 maxLength={50}
-                className={isEdit ? "bg-gray-50 text-gray-500" : ""}
+                className={cn(INVALID, isEdit && "bg-surface-raised text-text-2")}
                 aria-readonly={isEdit}
+                {...fieldProps("field-code", fieldErrors.code, codeHint)}
               />
             </FormField>
 
@@ -493,6 +524,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 onChange={(e) => setField("phone", e.target.value)}
                 maxLength={10}
                 placeholder="0xxxxxxxxx"
+                className={INVALID}
+                {...fieldProps("field-phone", fieldErrors.phone)}
               />
             </FormField>
 
@@ -503,10 +536,13 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.email}
                 onChange={(e) => setField("email", e.target.value)}
                 maxLength={200}
+                className={INVALID}
+                {...fieldProps("field-email", fieldErrors.email)}
               />
             </FormField>
 
-            {/* Ngày sinh — plain date input (Input component only supports text/search) */}
+            {/* Ngày sinh — native date input (the shared Input has no date type). `inputClasses()`
+                keeps the focus ring on every Tab stop of the date control (P-4). */}
             <FormField
               label="Ngày sinh"
               htmlFor="field-dob"
@@ -519,26 +555,27 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 onChange={(e) => setField("dateOfBirth", e.target.value)}
                 min="1900-01-01"
                 max={today}
-                className="w-full h-9 rounded border border-gray-300 bg-white px-3 text-sm outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                className={inputClasses("md", INVALID)}
+                {...fieldProps("field-dob", fieldErrors.dateOfBirth)}
               />
             </FormField>
 
             {/* Giới tính */}
-            <FormField label="Giới tính" error={fieldErrors.gender}>
+            <FormField label="Giới tính" htmlFor="field-gender" error={fieldErrors.gender}>
               <Select
+                id="field-gender"
                 options={genderOptions}
                 value={fields.gender}
                 onChange={(v) => setField("gender", v as string)}
-                aria-label="Giới tính"
+                className={INVALID}
+                {...fieldProps("field-gender", fieldErrors.gender)}
               />
             </FormField>
 
             {/* Địa chỉ 3 cấp */}
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium text-gray-700">
-                Địa chỉ 3 cấp
-              </legend>
-              <div className="grid grid-cols-3 gap-2">
+            <fieldset className="min-w-0">
+              <legend className={LABEL}>Địa chỉ 3 cấp</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
                   <label htmlFor="field-province3" className="sr-only">
                     Tỉnh/Thành phố
@@ -579,11 +616,9 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
             </fieldset>
 
             {/* Địa chỉ 2 cấp */}
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium text-gray-700">
-                Địa chỉ 2 cấp
-              </legend>
-              <div className="grid grid-cols-2 gap-2">
+            <fieldset className="min-w-0">
+              <legend className={LABEL}>Địa chỉ 2 cấp</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label htmlFor="field-province2" className="sr-only">
                     Tỉnh/Thành phố
@@ -618,6 +653,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.address}
                 onChange={(e) => setField("address", e.target.value)}
                 maxLength={500}
+                className={INVALID}
+                {...fieldProps("field-address", fieldErrors.address)}
               />
             </FormField>
 
@@ -628,6 +665,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.facebook}
                 onChange={(e) => setField("facebook", e.target.value)}
                 maxLength={500}
+                className={INVALID}
+                {...fieldProps("field-facebook", fieldErrors.facebook)}
               />
             </FormField>
 
@@ -644,35 +683,35 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                   onChange={(e) => handleReferrerInput(e.target.value)}
                   placeholder="Tìm theo tên hoặc mã..."
                   aria-autocomplete="list"
-                  aria-expanded={showReferrerDropdown}
+                  aria-controls={referrerListOpen ? "field-referrer-list" : undefined}
+                  className={INVALID}
+                  {...fieldProps("field-referrer", fieldErrors.referrerId)}
                 />
                 {referrerLoading && (
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-2">
                     Đang tìm...
                   </span>
                 )}
-                {showReferrerDropdown && referrerResults.length > 0 && (
+                {/* A list of buttons: an option that holds a button is not valid ARIA (axe
+                    nested-interactive), and each result is a Tab stop as before. */}
+                {referrerListOpen && (
                   <ul
-                    role="listbox"
+                    id="field-referrer-list"
                     aria-label="Kết quả tìm kiếm khách giới thiệu"
-                    className="absolute top-full left-0 z-10 mt-1 max-h-48 w-full overflow-y-auto rounded border border-gray-200 bg-white shadow-md"
+                    className="absolute left-0 top-full z-(--layer-dropdown) mt-1 max-h-48 w-full overflow-y-auto rounded-control border border-line bg-surface-card p-1 shadow-float"
                   >
                     {referrerResults.map((item) => (
-                      <li
-                        key={item.id}
-                        role="option"
-                        aria-selected={fields.referrerId === item.id}
-                      >
+                      <li key={item.id}>
                         <button
                           type="button"
-                          className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
+                          className="block w-full rounded-sm px-3 py-2 text-left text-base text-text transition-colors duration-(--dur-hover) ease-ui hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                           onClick={() => handleSelectReferrer(item)}
                         >
-                          <span className="font-mono text-xs text-gray-500">
+                          <span className="font-mono text-xs text-text-2">
                             {item.code}
                           </span>
                           {" — "}
-                          {item.name}
+                          <span className="wrap-anywhere">{item.name}</span>
                         </button>
                       </li>
                     ))}
@@ -685,7 +724,7 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
             <FormField
               label="Nhân viên bán hàng"
               htmlFor="field-salesperson"
-              hint="Tên nhân viên (thông tin ghi chú, chưa liên kết tài khoản)."
+              hint={SALESPERSON_HINT}
             >
               <Input
                 id="field-salesperson"
@@ -693,12 +732,13 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 onChange={(e) => setField("salesperson", e.target.value)}
                 maxLength={200}
                 placeholder="Tên nhân viên bán hàng"
+                {...fieldProps("field-salesperson", undefined, SALESPERSON_HINT)}
               />
             </FormField>
           </div>
 
           {/* ── Right panel ── */}
-          <div className="w-full lg:w-80 space-y-4">
+          <div className={cn(PANEL, "w-full lg:w-80 lg:shrink-0")}>
             {/* Tên công ty */}
             <FormField
               label="Tên công ty"
@@ -710,6 +750,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.companyName}
                 onChange={(e) => setField("companyName", e.target.value)}
                 maxLength={200}
+                className={INVALID}
+                {...fieldProps("field-company-name", fieldErrors.companyName)}
               />
             </FormField>
 
@@ -724,6 +766,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.taxCode}
                 onChange={(e) => setField("taxCode", e.target.value)}
                 maxLength={20}
+                className={INVALID}
+                {...fieldProps("field-tax-code", fieldErrors.taxCode)}
               />
             </FormField>
 
@@ -738,6 +782,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.companyAddress}
                 onChange={(e) => setField("companyAddress", e.target.value)}
                 maxLength={500}
+                className={INVALID}
+                {...fieldProps("field-company-address", fieldErrors.companyAddress)}
               />
             </FormField>
 
@@ -752,50 +798,52 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 value={fields.idCard}
                 onChange={(e) => setField("idCard", e.target.value)}
                 maxLength={20}
+                className={INVALID}
+                {...fieldProps("field-id-card", fieldErrors.idCard)}
               />
             </FormField>
 
             {/* Ghi chú */}
-            <div>
-              <label
-                htmlFor="field-note"
-                className="mb-1 block text-sm font-medium text-gray-700"
-              >
-                Ghi chú
-              </label>
+            <FormField label="Ghi chú" htmlFor="field-note" error={fieldErrors.note}>
               <textarea
                 id="field-note"
                 value={fields.note}
                 onChange={(e) => setField("note", e.target.value)}
                 maxLength={2000}
                 rows={4}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                className={inputClasses("md", cn("h-auto py-2", INVALID))}
+                {...fieldProps("field-note", fieldErrors.note)}
               />
-            </div>
+            </FormField>
 
             {/* Nhãn (tags) */}
             <div>
-              <span className="mb-1 block text-sm font-medium text-gray-700">
+              <label htmlFor="field-tag-input" className={LABEL}>
                 Nhãn
-              </span>
-              <div className="flex flex-wrap gap-1 mb-2">
-                {fields.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700"
-                  >
-                    {tag}
-                    <button
-                      type="button"
-                      aria-label={`Xóa nhãn ${tag}`}
-                      onClick={() => removeTag(tag)}
-                      className="text-primary-500 hover:text-primary-700 focus-visible:outline-none"
+              </label>
+              {fields.tags.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {fields.tags.map((tag) => (
+                    // Chip in the look of the shared Tag. The shared Tag names its remove button
+                    // "Xoá <label>" with a 12 px target; here the name stays "Xóa nhãn <tag>" (VC-16)
+                    // and the target is 24 x 24 (WCAG 2.5.8).
+                    <span
+                      key={tag}
+                      className="inline-flex min-h-6 max-w-full items-center rounded-sm bg-accent-subtle pl-2 text-xs font-medium text-accent-ink"
                     >
-                      ✕
-                    </button>
-                  </span>
-                ))}
-              </div>
+                      <span className="min-w-0 wrap-anywhere">{tag}</span>
+                      <button
+                        type="button"
+                        aria-label={`Xóa nhãn ${tag}`}
+                        onClick={() => removeTag(tag)}
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-accent-ink transition-colors duration-(--dur-hover) ease-ui hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X aria-hidden="true" strokeWidth={1.5} className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
               <Input
                 id="field-tag-input"
                 value={tagInput}
@@ -803,9 +851,10 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
                 onKeyDown={handleTagKeyDown}
                 placeholder="Nhập nhãn rồi nhấn Enter..."
                 aria-label="Thêm nhãn"
+                aria-describedby="field-tag-input-hint"
                 maxLength={50}
               />
-              <p className="mt-1 text-xs text-gray-400">
+              <p id="field-tag-input-hint" className="mt-1 text-xs text-text-2">
                 Nhấn Enter hoặc dấu phẩy để thêm nhãn.
               </p>
             </div>
@@ -813,13 +862,8 @@ export function CustomerForm({ initialData, customerId }: CustomerFormProps) {
         </div>
 
         {/* Footer */}
-        <div className="mt-6 flex gap-3">
-          <Button
-            type="submit"
-            variant="primary"
-            loading={submitting}
-            className="bg-green-600 hover:bg-green-700 focus-visible:ring-green-500 disabled:bg-green-300"
-          >
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" variant="primary" loading={submitting}>
             Lưu
           </Button>
           <Button
@@ -850,30 +894,27 @@ function FormField({
   required?: boolean;
   hint?: string;
   error?: string;
-  htmlFor?: string;
+  htmlFor: string;
   children: React.ReactNode;
 }) {
-  const errorId = `error-${label.replace(/\s+/g, "-").toLowerCase()}`;
-
   return (
     <div>
-      <label
-        htmlFor={htmlFor}
-        className="mb-1 block text-sm font-medium text-gray-700"
-      >
+      <label htmlFor={htmlFor} className={LABEL}>
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-1 text-danger-500">
+          <span aria-hidden="true" className="ml-1 text-danger">
             *
           </span>
         )}
       </label>
       {children}
       {hint && !error && (
-        <p className="mt-0.5 text-xs text-gray-400">{hint}</p>
+        <p id={`${htmlFor}-hint`} className="mt-1 text-xs text-text-2">
+          {hint}
+        </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="mt-0.5 text-xs text-danger-600">
+        <p id={`${htmlFor}-error`} role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       )}

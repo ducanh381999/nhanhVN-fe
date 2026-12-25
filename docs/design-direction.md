@@ -1,5 +1,7 @@
-Status: Approved   Version: 1   Date: 2026-12-22   Owner: frontend-dev
+Status: Approved   Version: 2   Date: 2026-12-25   Owner: frontend-dev
 Approval history: 2026-12-22 — PO — Approved — "Duyệt CHG-003 và design direction với mặc định" (accepts the document with the proposals marked as defaults: P-1 option A teal, P-2 IBM Plex Sans with Plex Mono, P-3 dense rows, P-4 dark mode not shipped at first, P-5 dashboard and products first, P-6..P-12 as written). Recorded by the Orchestrator. CHG-003 approved the same day; REQ-007 v3 and technical-design update still to be done. The Orchestrator appends the PO decision here; nobody edits earlier lines.
+2026-12-25 — frontend-dev — v2 written (T-290, HO-219): §8.1 added; the v1 text is unchanged
+2026-12-24 — PO — Approved — v2 (§8.1, O-20 and O-28 only): "Đồng ý, viết design v11 và giao task chung cho frontend-dev", the PO's reply to the Orchestrator's question that named the design-direction v2 amendment for O-20 and O-28. The approval was given before v2 was written; the Orchestrator checked the diff against HO-219 (8 insertions, 1 deletion: the header line, this history, the §8.1 block). The row R-NAMES is not approved. Recorded by the Orchestrator
 
 # nhanhVN-fe design direction (proposal)
 
@@ -250,3 +252,9 @@ Proposed order after approval: tokens in `globals.css` and the presentational `u
 | P-10 | CONFIRMED | Interface wording and language stay as the approved requirements and current screens set them; this direction proposes no copy changes. Copy rules for new text: sentence case, no exclamation marks, no trailing period on short strings, a change names what it compares to. |
 | P-11 | CONFIRMED | No new package is needed by this direction: fonts through `next/font`, icons through installed `lucide-react`, `clsx` and `tailwind-merge` already approved in ADR-026 D-2. |
 | P-12 | ASSUMPTION | Contrast ratios in section 3 come from Tailwind palette values and are approximate; each pair is measured when tokens are written, and any pair below 4.5:1 (3:1 for large text and UI borders) is darkened. |
+
+> **§8.1 Accepted text changes (PO, 2026-12-24).** These texts are not fixed by an approved requirement and change in the refresh. AC-007-24 is met for them by this listing.
+> | ID | Screen | Before | After | Reason |
+> |---|---|---|---|---|
+> | O-20 | Product filter drawer (SCR-028) | "Bộ lọc sản phẩm" only as the accessible name | The same words also shown as the visible panel heading | The shared modal surface always renders its title (ADR-027 D-4) |
+> | O-28 | Product detail modal (SCR-027) | Dialog named by the product name | Dialog named "Chi tiết sản phẩm" (the view's existing fallback title); the product name stays the visible heading | The shared surface takes a fixed title |

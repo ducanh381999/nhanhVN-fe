@@ -1,4 +1,6 @@
 import React from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface TagProps {
   label: string;
@@ -8,8 +10,8 @@ export interface TagProps {
 }
 
 const variantClasses: Record<NonNullable<TagProps["variant"]>, string> = {
-  default: "bg-gray-100 text-gray-700",
-  primary: "bg-primary-100 text-primary-700",
+  default: "bg-surface-raised text-text-2",
+  primary: "bg-accent-subtle text-accent-ink",
 };
 
 export function Tag({
@@ -20,13 +22,11 @@ export function Tag({
 }: TagProps) {
   return (
     <span
-      className={[
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium",
         variantClasses[variant],
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
       {label}
       {onRemove && (
@@ -34,11 +34,9 @@ export function Tag({
           type="button"
           aria-label={`Xoá ${label}`}
           onClick={onRemove}
-          className="ml-0.5 inline-flex items-center hover:opacity-70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-current rounded-full"
+          className="inline-flex items-center rounded-sm hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span aria-hidden="true" className="text-xs leading-none">
-            ×
-          </span>
+          <X aria-hidden="true" strokeWidth={1.5} className="size-3" />
         </button>
       )}
     </span>

@@ -14,6 +14,22 @@ describe("cn", () => {
     expect(cn("px-2 py-1", "px-4")).toBe("py-1 px-4");
   });
 
+  it("lets a standard radius replace the custom radius token", () => {
+    expect(cn("rounded-control", "rounded-full")).toBe("rounded-full");
+  });
+
+  it("lets a standard height replace the custom row height token", () => {
+    expect(cn("h-row", "h-8")).toBe("h-8");
+  });
+
+  it("lets the last custom shadow token win", () => {
+    expect(cn("shadow-float", "shadow-modal")).toBe("shadow-modal");
+  });
+
+  it("does not read a shadow token as a colour", () => {
+    expect(cn("shadow-float", "text-danger")).toBe("shadow-float text-danger");
+  });
+
   it("returns an empty string with no input", () => {
     expect(cn()).toBe("");
   });

@@ -1,9 +1,11 @@
 "use client";
 
 import React from "react";
-import { Spinner } from "@/components/ui/spinner";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export type DashboardCardState =
   | "loading"
@@ -23,6 +25,11 @@ export interface DashboardCardProps {
   className?: string;
 }
 
+/**
+ * One dashboard surface (REQ-007 v3, T-258): card radius and hairline from the tokens, no
+ * shadow at rest, a 16/500 title, and the shared Skeleton, Alert and EmptyState for the
+ * loading, error and empty states. Wording and behaviour are unchanged.
+ */
 export function DashboardCard({
   id,
   title,
@@ -38,54 +45,48 @@ export function DashboardCard({
   return (
     <section
       aria-labelledby={headingId}
-      className={[
-        "flex flex-col rounded-lg border border-gray-200 bg-white overflow-hidden",
+      className={cn(
+        "flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface-card",
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
       {/* Card header */}
-      <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
-        <h2 id={headingId} className="text-sm font-semibold text-gray-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+        <h2 id={headingId} className="text-lg font-medium text-text">
           {title}
         </h2>
-        {controls && <div className="flex items-center gap-2">{controls}</div>}
+        {controls && <div className="flex flex-wrap items-center gap-2">{controls}</div>}
       </div>
 
       {/* Card body */}
-      <div className="flex-1 p-4">
-        {state === "loading" && (
-          <div className="flex items-center justify-center py-8">
-            <Spinner />
-          </div>
-        )}
+      <div className="min-w-0 flex-1 p-5">
+        {state === "loading" && <SkeletonRows rows={3} />}
 
         {state === "unavailable" && (
           <EmptyState
+            className="py-8"
             title="Chưa có dữ liệu"
             description="Cần phân hệ đơn hàng (chưa triển khai)."
           />
         )}
 
         {state === "error" && (
-          <div className="text-sm text-gray-700">
-            <p>{error ?? "Không tải được dữ liệu."}</p>
-            {onRetry && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-3"
-                onClick={onRetry}
-              >
-                Thử lại
-              </Button>
-            )}
-          </div>
+          <Alert
+            variant="error"
+            action={
+              onRetry ? (
+                <Button variant="secondary" size="sm" onClick={onRetry}>
+                  Thử lại
+                </Button>
+              ) : undefined
+            }
+          >
+            {error ?? "Không tải được dữ liệu."}
+          </Alert>
         )}
 
         {state === "empty" && (
-          <EmptyState title="Không có dữ liệu cho bộ lọc này" />
+          <EmptyState className="py-8" title="Không có dữ liệu cho bộ lọc này" />
         )}
 
         {state === "success" && children}

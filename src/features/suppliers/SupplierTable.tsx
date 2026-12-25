@@ -2,10 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { Check, CircleAlert, Ellipsis, Minus, SearchX } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuItem, MENU_ITEM_CLASS } from "@/components/ui/menu";
+import { SkeletonTableRows } from "@/components/ui/skeleton";
+import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
+import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
+import { cn } from "@/lib/utils";
 import type { ApiError } from "@/lib/api/client";
 import {
   SUPPLIER_STATUS_LABELS,
@@ -30,20 +36,27 @@ function statusMessage(e: ApiError, fallback: string): string {
   return fallback;
 }
 
+/** Eight columns, in this order (VS-04); the last one is unnamed and read as "Thao tác". */
 const HEADERS = ["Mã", "Tên", "Loại", "Điện thoại", "Người tạo", "Ghi chú", "Trạng thái", ""];
 
 function Head() {
   return (
-    <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600">
+    <tr className="h-row border-b border-line">
       {HEADERS.map((h, i) => (
-        <th key={i} scope="col" className="px-3 py-2 text-left">
+        <Th key={i} className="whitespace-nowrap">
           {h || <span className="sr-only">Thao tác</span>}
-        </th>
+        </Th>
       ))}
     </tr>
   );
 }
 
+/**
+ * The shared Table gives the scroll container a name, a tab stop, a ring and `relative`. The last
+ * header holds `sr-only` text, which is absolutely positioned: an overflow container clips it only
+ * when it is that text's containing block, so the old unpositioned wrapper let the text widen the
+ * page at 360 px (BUG-017, the BUG-022 mechanism). The region label is the caption's wording.
+ */
 export function SupplierTable({ status, items, error, onRetry, onChangeStatus }: SupplierTableProps) {
   const [confirming, setConfirming] = useState<SupplierListItem | null>(null);
   const [pending, setPending] = useState(false);
@@ -51,44 +64,42 @@ export function SupplierTable({ status, items, error, onRetry, onChangeStatus }:
 
   if (status === "loading") {
     return (
-      <div className="overflow-x-auto">
-        <table aria-busy="true" className="w-full text-sm">
-          <caption className="sr-only">Danh sách nhà cung cấp (đang tải)</caption>
-          <thead>
-            <Head />
-          </thead>
-          <tbody>
-            {Array.from({ length: 5 }, (_, i) => (
-              <tr key={i} className="border-b border-gray-100">
-                {HEADERS.map((_h, j) => (
-                  <td key={j} className="px-3 py-2.5">
-                    <div className="h-4 animate-pulse rounded bg-gray-200" />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table label="Danh sách nhà cung cấp (đang tải)" aria-busy="true">
+        <caption className="sr-only">Danh sách nhà cung cấp (đang tải)</caption>
+        <THead>
+          <Head />
+        </THead>
+        <TBody>
+          <SkeletonTableRows rows={5} columns={HEADERS.length} />
+        </TBody>
+      </Table>
     );
   }
 
   if (status === "error") {
     return (
-      <div role="alert" className="rounded border border-gray-200 p-6 text-sm text-gray-700">
+      <Alert
+        variant="error"
+        action={
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Thử lại
+          </Button>
+        }
+      >
         <p>Không tải được danh sách nhà cung cấp.</p>
         {error?.problem?.traceId && (
-          <p className="mt-1 text-xs text-gray-500">Trace: {error.problem.traceId}</p>
+          <p className="mt-1 font-mono text-xs text-text-2">Trace: {error.problem.traceId}</p>
         )}
-        <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
-          Thử lại
-        </Button>
-      </div>
+      </Alert>
     );
   }
 
   if (items.length === 0) {
-    return <EmptyState title="Không tìm thấy nhà cung cấp" />;
+    return (
+      <div className="rounded-card border border-line bg-surface-card">
+        <EmptyState icon={<SearchX strokeWidth={1.5} className="size-5" />} title="Không tìm thấy nhà cung cấp" />
+      </div>
+    );
   }
 
   async function confirmDeactivate() {
@@ -107,48 +118,51 @@ export function SupplierTable({ status, items, error, onRetry, onChangeStatus }:
 
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <caption className="sr-only">Danh sách nhà cung cấp</caption>
-          <thead>
-            <Head />
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <Row
-                key={item.id}
-                item={item}
-                onDeactivate={() => {
-                  setActionError(null);
-                  setConfirming(item);
-                }}
-                onReactivate={() => onChangeStatus(item, "active")}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table label="Danh sách nhà cung cấp">
+        <caption className="sr-only">Danh sách nhà cung cấp</caption>
+        <THead>
+          <Head />
+        </THead>
+        <TBody>
+          {items.map((item) => (
+            <Row
+              key={item.id}
+              item={item}
+              onDeactivate={() => {
+                setActionError(null);
+                setConfirming(item);
+              }}
+              onReactivate={() => onChangeStatus(item, "active")}
+            />
+          ))}
+        </TBody>
+      </Table>
       {confirming && (
-        <Dialog title="Ngừng giao dịch" dismissable={!pending} onClose={() => setConfirming(null)}>
-          <p className="mt-2 text-sm text-gray-700">
-            Bạn có chắc muốn ngừng giao dịch với nhà cung cấp &quot;{confirming.name}&quot;?
-          </p>
-          {actionError && (
-            <p role="alert" className="mt-2 text-sm text-danger-600">
-              {actionError}
-            </p>
-          )}
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="secondary" disabled={pending} onClick={() => setConfirming(null)}>
-              Huỷ
-            </Button>
-            <Button variant="destructive" loading={pending} onClick={() => void confirmDeactivate()}>
-              Ngừng giao dịch
-            </Button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title="Ngừng giao dịch"
+          message={`Bạn có chắc muốn ngừng giao dịch với nhà cung cấp "${confirming.name}"?`}
+          confirmLabel="Ngừng giao dịch"
+          pending={pending}
+          error={actionError}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => void confirmDeactivate()}
+        />
       )}
     </>
+  );
+}
+
+/**
+ * Status mark: a lucide Check in the success colour for an active supplier, a Minus in the muted
+ * colour for an inactive one (a different shape, so colour is not the only cue). The two names
+ * "Đang giao dịch" and "Ngừng giao dịch" stay as the role img name and title (VS-07, OQ-287-8).
+ */
+function StatusMark({ active, label }: { active: boolean; label: string }) {
+  const Icon = active ? Check : Minus;
+  return (
+    <span role="img" aria-label={label} title={label} className={cn("inline-flex", active ? "text-success" : "text-text-3")}>
+      <Icon aria-hidden="true" strokeWidth={1.5} className="size-4" />
+    </span>
   );
 }
 
@@ -163,35 +177,30 @@ function Row({
 }) {
   const active = item.status === "active";
   return (
-    <tr className="border-b border-gray-100 hover:bg-gray-50">
-      <td className="px-3 py-2.5 font-mono text-xs text-gray-700">{item.code ?? ""}</td>
-      <td className="px-3 py-2.5">
+    <Tr>
+      <Td code className="whitespace-nowrap text-text-2">
+        {item.code ?? ""}
+      </Td>
+      <Td className="min-w-48">
         <Link
           href={`/products/suppliers/${item.id}/edit`}
-          className="rounded font-medium text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="wrap-anywhere rounded-sm font-medium text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {item.name}
         </Link>
-      </td>
-      <td className="px-3 py-2.5 text-gray-700">{SUPPLIER_TYPE_LABELS[item.type] ?? item.type}</td>
-      <td className="px-3 py-2.5 text-gray-700">{item.phone ?? ""}</td>
-      <td className="px-3 py-2.5 text-gray-700">{item.createdByName ?? ""}</td>
-      <td className="max-w-56 px-3 py-2.5 text-gray-700">
+      </Td>
+      <Td className="whitespace-nowrap text-text-2">{SUPPLIER_TYPE_LABELS[item.type] ?? item.type}</Td>
+      <Td className="whitespace-nowrap tabular-nums text-text-2">{item.phone ?? ""}</Td>
+      <Td className="text-text-2">{item.createdByName ?? ""}</Td>
+      <Td className="max-w-56 text-text-2">
         <span className="block truncate" title={item.note ?? undefined}>
           {item.note ?? ""}
         </span>
-      </td>
-      <td className="px-3 py-2.5">
-        <span
-          role="img"
-          aria-label={SUPPLIER_STATUS_LABELS[item.status]}
-          title={SUPPLIER_STATUS_LABELS[item.status]}
-          className={active ? "text-green-700" : "text-gray-500"}
-        >
-          {active ? "●" : "○"}
-        </span>
-      </td>
-      <td className="px-3 py-2.5 text-right">
+      </Td>
+      <Td>
+        <StatusMark active={active} label={SUPPLIER_STATUS_LABELS[item.status]} />
+      </Td>
+      <Td className="text-right">
         <RowMenu
           name={item.name}
           active={active}
@@ -199,8 +208,8 @@ function Row({
           onDeactivate={onDeactivate}
           onReactivate={onReactivate}
         />
-      </td>
-    </tr>
+      </Td>
+    </Tr>
   );
 }
 
@@ -220,16 +229,14 @@ function RowMenu({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="inline-block text-left">
+    <div className="inline-flex flex-col items-end gap-1 text-left">
       <Menu
         trigger={(props) => (
-          <button
+          <IconButton
             {...props}
             aria-label={`Thao tác ${name}`}
-            className="rounded px-2 py-1 text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            ⋯
-          </button>
+            icon={<Ellipsis aria-hidden="true" strokeWidth={1.5} className="size-4" />}
+          />
         )}
       >
         <Link role="menuitem" tabIndex={-1} href={`/products/suppliers/${itemId}/edit`} className={MENU_ITEM_CLASS}>
@@ -251,8 +258,9 @@ function RowMenu({
         )}
       </Menu>
       {error && (
-        <p role="alert" className="text-xs text-danger-600">
-          {error}
+        <p role="alert" className="flex max-w-48 items-start gap-1 text-left text-xs text-danger">
+          <CircleAlert aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
+          <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       )}
     </div>
