@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, inputClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { SupplierStatus, SupplierType } from "./types";
 
@@ -39,21 +39,13 @@ const STATUS_OPTIONS = [
   { value: "inactive", label: "Ngừng giao dịch" },
 ];
 
-const dateClass =
-  "h-9 w-full rounded border border-gray-300 bg-white px-2 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500";
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+/** Every filter has a visible label tied to its control by `for` (VS-03). */
+function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div className="min-w-36 flex-1">
-      {htmlFor ? (
-        <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-gray-700">
-          {label}
-        </label>
-      ) : (
-        <span aria-hidden="true" className="mb-1 block text-xs font-medium text-gray-700">
-          {label}
-        </span>
-      )}
+      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-text-2">
+        {label}
+      </label>
       {children}
     </div>
   );
@@ -89,11 +81,29 @@ export function SupplierFilters({ onApply }: { onApply: (values: SupplierFilterV
       <Field label="Nhà cung cấp" htmlFor="sf-name">
         <Input id="sf-name" value={v.name} maxLength={100} onChange={(e) => set("name", e.target.value)} />
       </Field>
+      {/*
+        The two date inputs use the shared `inputClasses()`: its `focus-within:` twins keep the ring
+        on every Tab stop of a native date input, the calendar-icon stop included (BUG-018, P-4).
+      */}
       <Field label="Ngày từ" htmlFor="sf-from">
-        <input id="sf-from" type="date" className={dateClass} value={v.createdFrom} max={v.createdTo || undefined} onChange={(e) => set("createdFrom", e.target.value)} />
+        <input
+          id="sf-from"
+          type="date"
+          className={inputClasses("md")}
+          value={v.createdFrom}
+          max={v.createdTo || undefined}
+          onChange={(e) => set("createdFrom", e.target.value)}
+        />
       </Field>
       <Field label="Ngày đến" htmlFor="sf-to">
-        <input id="sf-to" type="date" className={dateClass} value={v.createdTo} min={v.createdFrom || undefined} onChange={(e) => set("createdTo", e.target.value)} />
+        <input
+          id="sf-to"
+          type="date"
+          className={inputClasses("md")}
+          value={v.createdTo}
+          min={v.createdFrom || undefined}
+          onChange={(e) => set("createdTo", e.target.value)}
+        />
       </Field>
       <Field label="Số điện thoại" htmlFor="sf-phone">
         <Input
@@ -107,11 +117,16 @@ export function SupplierFilters({ onApply }: { onApply: (values: SupplierFilterV
       <Field label="Người tạo" htmlFor="sf-by">
         <Input id="sf-by" value={v.createdBy} maxLength={100} onChange={(e) => set("createdBy", e.target.value)} />
       </Field>
-      <Field label="Loại">
-        <Select aria-label="Loại" options={TYPE_OPTIONS} value={v.type} onChange={(x) => set("type", x as SupplierType | "")} />
+      <Field label="Loại" htmlFor="sf-type">
+        <Select id="sf-type" options={TYPE_OPTIONS} value={v.type} onChange={(x) => set("type", x as SupplierType | "")} />
       </Field>
-      <Field label="Trạng thái">
-        <Select aria-label="Trạng thái" options={STATUS_OPTIONS} value={v.status} onChange={(x) => set("status", x as SupplierStatus | "")} />
+      <Field label="Trạng thái" htmlFor="sf-status">
+        <Select
+          id="sf-status"
+          options={STATUS_OPTIONS}
+          value={v.status}
+          onChange={(x) => set("status", x as SupplierStatus | "")}
+        />
       </Field>
       <Button type="submit" variant="secondary">
         Lọc

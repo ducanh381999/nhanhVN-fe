@@ -1,9 +1,14 @@
 "use client";
 
 import React from "react";
+import { Ellipsis, SearchX } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuItem } from "@/components/ui/menu";
+import { SkeletonTableRows } from "@/components/ui/skeleton";
+import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
 import type { ApiError } from "@/lib/api/client";
 import type { SupplierProductListItem } from "./types";
 
@@ -18,6 +23,7 @@ export interface SupplierProductTableProps {
   onDelete: (item: SupplierProductListItem) => void;
 }
 
+/** Seven named columns, in this order (VS-22), between the checkbox column and the row-menu column. */
 const HEADERS = [
   "Nhà cung cấp",
   "Mã SP",
@@ -29,8 +35,17 @@ const HEADERS = [
 ];
 const COLS = HEADERS.length + 2; // checkbox + actions
 
-const checkClass = "h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500";
+/**
+ * The shared Checkbox takes only a visible label, and these ticks are named by `aria-label` ("Chọn
+ * tất cả", "Chọn <mã>"), so they stay native inputs with the class string of the shared Checkbox.
+ */
+const CHECKBOX =
+  "size-4 rounded-sm border-line-strong accent-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50";
 
+/**
+ * The shared Table gives the scroll container a name, a tab stop, a ring and `relative` (the last
+ * header holds `sr-only` text: BUG-022). The region label is the caption's wording.
+ */
 export function SupplierProductTable({
   status,
   items,
@@ -43,71 +58,77 @@ export function SupplierProductTable({
 }: SupplierProductTableProps) {
   if (status === "error") {
     return (
-      <div role="alert" className="rounded border border-gray-200 p-6 text-sm text-gray-700">
+      <Alert
+        variant="error"
+        action={
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Thử lại
+          </Button>
+        }
+      >
         <p>Không tải được danh sách sản phẩm nhà cung cấp.</p>
-        {error?.problem?.traceId && <p className="mt-1 text-xs text-gray-500">Trace: {error.problem.traceId}</p>}
-        <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
-          Thử lại
-        </Button>
-      </div>
+        {error?.problem?.traceId && (
+          <p className="mt-1 font-mono text-xs text-text-2">Trace: {error.problem.traceId}</p>
+        )}
+      </Alert>
     );
   }
   if (status === "success" && items.length === 0) {
-    return <EmptyState title="Không tìm thấy sản phẩm nhà cung cấp" />;
+    return (
+      <div className="rounded-card border border-line bg-surface-card">
+        <EmptyState
+          icon={<SearchX strokeWidth={1.5} className="size-5" />}
+          title="Không tìm thấy sản phẩm nhà cung cấp"
+        />
+      </div>
+    );
   }
 
   const loading = status === "loading";
   const allChecked = !loading && items.length > 0 && items.every((i) => selectedIds.has(i.id));
+  const name = `Danh sách sản phẩm nhà cung cấp${loading ? " (đang tải)" : ""}`;
 
   return (
-    <div className="overflow-x-auto">
-      <table aria-busy={loading || undefined} className="w-full text-sm">
-        <caption className="sr-only">Danh sách sản phẩm nhà cung cấp{loading ? " (đang tải)" : ""}</caption>
-        <thead>
-          <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600">
-            <th scope="col" className="w-10 px-3 py-2">
-              <input
-                type="checkbox"
-                className={checkClass}
-                aria-label="Chọn tất cả"
-                checked={allChecked}
-                disabled={loading}
-                onChange={(e) => onToggleAll(e.target.checked)}
-              />
-            </th>
-            {HEADERS.map((h) => (
-              <th key={h} scope="col" className="px-3 py-2 text-left">
-                {h}
-              </th>
-            ))}
-            <th scope="col" className="px-3 py-2">
-              <span className="sr-only">Thao tác</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading
-            ? Array.from({ length: 5 }, (_, i) => (
-                <tr key={i} className="border-b border-gray-100">
-                  {Array.from({ length: COLS }, (_c, j) => (
-                    <td key={j} className="px-3 py-2.5">
-                      <div className="h-4 animate-pulse rounded bg-gray-200" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            : items.map((item) => (
-                <Row
-                  key={item.id}
-                  item={item}
-                  checked={selectedIds.has(item.id)}
-                  onToggle={() => onToggle(item.id)}
-                  onDelete={() => onDelete(item)}
-                />
-              ))}
-        </tbody>
-      </table>
-    </div>
+    <Table label={name} aria-busy={loading || undefined}>
+      <caption className="sr-only">{name}</caption>
+      <THead>
+        <tr className="h-row border-b border-line">
+          <Th className="w-10">
+            <input
+              type="checkbox"
+              className={CHECKBOX}
+              aria-label="Chọn tất cả"
+              checked={allChecked}
+              disabled={loading}
+              onChange={(e) => onToggleAll(e.target.checked)}
+            />
+          </Th>
+          {HEADERS.map((h) => (
+            <Th key={h} className="whitespace-nowrap">
+              {h}
+            </Th>
+          ))}
+          <Th>
+            <span className="sr-only">Thao tác</span>
+          </Th>
+        </tr>
+      </THead>
+      <TBody>
+        {loading ? (
+          <SkeletonTableRows rows={5} columns={COLS} />
+        ) : (
+          items.map((item) => (
+            <Row
+              key={item.id}
+              item={item}
+              checked={selectedIds.has(item.id)}
+              onToggle={() => onToggle(item.id)}
+              onDelete={() => onDelete(item)}
+            />
+          ))
+        )}
+      </TBody>
+    </Table>
   );
 }
 
@@ -123,27 +144,33 @@ function Row({
   onDelete: () => void;
 }) {
   return (
-    <tr className="border-b border-gray-100 hover:bg-gray-50">
-      <td className="px-3 py-2.5">
+    <Tr selected={checked}>
+      <Td>
         <input
           type="checkbox"
-          className={checkClass}
+          className={CHECKBOX}
           aria-label={`Chọn ${item.productCode}`}
           checked={checked}
           onChange={onToggle}
         />
-      </td>
-      <td className="px-3 py-2.5 text-gray-800">{item.supplierName}</td>
-      <td className="px-3 py-2.5 font-mono text-xs text-gray-700">{item.productCode}</td>
-      <td className="px-3 py-2.5 text-gray-700">{item.productBarcode ?? ""}</td>
-      <td className="px-3 py-2.5 text-gray-800">{item.productName}</td>
-      <td className="px-3 py-2.5" />
-      <td className="px-3 py-2.5 font-mono text-xs text-gray-700">{item.supplierCode ?? ""}</td>
-      <td className="px-3 py-2.5" />
-      <td className="px-3 py-2.5 text-right">
+      </Td>
+      <Td className="min-w-40 wrap-anywhere">{item.supplierName}</Td>
+      <Td code className="whitespace-nowrap text-text-2">
+        {item.productCode}
+      </Td>
+      <Td code className="whitespace-nowrap text-text-2">
+        {item.productBarcode ?? ""}
+      </Td>
+      <Td className="min-w-48 wrap-anywhere">{item.productName}</Td>
+      <Td />
+      <Td code className="whitespace-nowrap text-text-2">
+        {item.supplierCode ?? ""}
+      </Td>
+      <Td />
+      <Td className="text-right">
         <RowMenu label={item.productCode} onDelete={onDelete} />
-      </td>
-    </tr>
+      </Td>
+    </Tr>
   );
 }
 
@@ -152,16 +179,14 @@ function RowMenu({ label, onDelete }: { label: string; onDelete: () => void }) {
     <Menu
       panelClassName="w-36"
       trigger={(props) => (
-        <button
+        <IconButton
           {...props}
           aria-label={`Thao tác ${label}`}
-          className="rounded px-2 py-1 text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-        >
-          ⋯
-        </button>
+          icon={<Ellipsis aria-hidden="true" strokeWidth={1.5} className="size-4" />}
+        />
       )}
     >
-      <MenuItem className="text-danger-700" onClick={onDelete}>
+      <MenuItem className="text-danger" onClick={onDelete}>
         Xóa
       </MenuItem>
     </Menu>

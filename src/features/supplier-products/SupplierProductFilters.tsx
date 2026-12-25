@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { SupplierListItem } from "@/features/suppliers/types";
 import { SupplierPicker } from "./SupplierPicker";
@@ -25,7 +26,7 @@ export const EMPTY_FILTERS: SupplierProductFilterValues = {
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div className="min-w-40 flex-1">
-      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-gray-700">
+      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-text-2">
         {label}
       </label>
       {children}
@@ -41,8 +42,6 @@ export function SupplierProductFilters({
   const [v, setV] = useState<SupplierProductFilterValues>(EMPTY_FILTERS);
   const set = <K extends keyof SupplierProductFilterValues>(k: K, value: SupplierProductFilterValues[K]) =>
     setV((p) => ({ ...p, [k]: value }));
-
-  const check = "h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500";
 
   return (
     <form
@@ -60,14 +59,9 @@ export function SupplierProductFilters({
       <div className="min-w-56 flex-1">
         <SupplierPicker label="Nhà cung cấp" value={v.supplier} onChange={(s) => set("supplier", s)} />
       </div>
-      <label className="flex h-9 items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" className={check} checked={v.repeated} onChange={(e) => set("repeated", e.target.checked)} />
-        Lặp
-      </label>
-      <label className="flex h-9 items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" className={check} checked={v.parentOnly} onChange={(e) => set("parentOnly", e.target.checked)} />
-        SP Cha
-      </label>
+      {/* The two ticks are the shared Checkbox (label to the right, a 36 px row like the fields). */}
+      <Checkbox className="h-row" label="Lặp" checked={v.repeated} onChange={(checked) => set("repeated", checked)} />
+      <Checkbox className="h-row" label="SP Cha" checked={v.parentOnly} onChange={(checked) => set("parentOnly", checked)} />
       <Field label="Sản phẩm" htmlFor="spf-product">
         <Input id="spf-product" value={v.product} maxLength={100} onChange={(e) => set("product", e.target.value)} />
       </Field>
