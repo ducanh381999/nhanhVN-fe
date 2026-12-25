@@ -7,9 +7,11 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, inputClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { createCategory, updateCategory } from "@/features/categories/categories-api";
 import { CATEGORY_STATUS_LABELS, type CategoryDetail, type CategoryStatus } from "@/features/categories/types";
 import type { ApiError } from "@/lib/api/client";
@@ -58,9 +60,29 @@ function fieldKey(raw: string): string | null {
   return FIELD_KEYS.has(normalized) ? normalized : null;
 }
 
-const cardClass = "rounded border border-gray-200 bg-white p-4 space-y-4";
-const textareaClass =
-  "w-full rounded border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500";
+const LABEL = "mb-1 block text-sm font-medium text-text-2";
+/** Danger border on a field that has an error; it applies only while `aria-invalid` is set (PD-18). */
+const INVALID = "aria-invalid:border-danger";
+/** The four cards: one raised surface each, one padding. */
+const CARD = "min-w-0 space-y-4 rounded-card border border-line bg-surface-card p-4 sm:p-5";
+const CARD_HEADING = "text-lg font-medium text-text";
+
+/** Links a field to its message: `aria-invalid` and `aria-describedby` while it has an error. */
+function fieldProps(id: string, error?: string) {
+  return {
+    "aria-invalid": error ? (true as const) : undefined,
+    "aria-describedby": error ? `${id}-error` : undefined,
+  };
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={`${id}-error`} role="alert" className="mt-1 wrap-anywhere text-xs text-danger">
+      {message}
+    </p>
+  );
+}
 
 export function CategoryForm({ initialData }: CategoryFormProps) {
   const router = useRouter();
@@ -129,10 +151,10 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
     const err = errors[key];
     return (
       <div>
-        <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
+        <label htmlFor={id} className={LABEL}>
           {label}
           {opts.required && (
-            <span aria-hidden="true" className="ml-1 text-danger-600">
+            <span aria-hidden="true" className="ml-1 text-danger">
               *
             </span>
           )}
@@ -143,15 +165,11 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
           // No maxLength: over-long text is reported by the validation message, not silently cut.
           inputMode={opts.inputMode}
           aria-required={opts.required ? "true" : undefined}
-          aria-invalid={err ? "true" : undefined}
-          aria-describedby={err ? `${id}-error` : undefined}
+          className={INVALID}
+          {...fieldProps(id, err)}
           onChange={(e) => set(key, e.target.value)}
         />
-        {err && (
-          <p id={`${id}-error`} role="alert" className="mt-0.5 text-xs text-danger-600">
-            {err}
-          </p>
-        )}
+        <FieldError id={id} message={err} />
       </div>
     );
   }
@@ -161,23 +179,19 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
     const err = errors[key];
     return (
       <div>
-        <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
+        <label htmlFor={id} className={LABEL}>
           {label}
         </label>
+        {/* The textarea takes the same focus pattern as the inputs: the shared `inputClasses()`. */}
         <textarea
           id={id}
           rows={3}
           value={values[key]}
-          aria-invalid={err ? "true" : undefined}
-          aria-describedby={err ? `${id}-error` : undefined}
+          {...fieldProps(id, err)}
           onChange={(e) => set(key, e.target.value)}
-          className={textareaClass}
+          className={inputClasses("md", cn("h-auto py-2", INVALID))}
         />
-        {err && (
-          <p id={`${id}-error`} role="alert" className="mt-0.5 text-xs text-danger-600">
-            {err}
-          </p>
-        )}
+        <FieldError id={id} message={err} />
       </div>
     );
   }
@@ -187,16 +201,12 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
       title={isEdit ? "Sửa danh mục" : "Thêm danh mục"}
       breadcrumbs={[{ label: "Danh mục", href: LIST_PATH }, { label: isEdit ? "Sửa" : "Thêm mới" }]}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} noValidate>
-        {submitError && (
-          <div role="alert" className="mb-4 rounded border border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700">
-            {submitError}
-          </div>
-        )}
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
+        {submitError && <Alert variant="error">{submitError}</Alert>}
         <div className="grid gap-4 lg:grid-cols-2">
-          <section aria-labelledby="cat-card-info" className={cardClass}>
+          <section aria-labelledby="cat-card-info" className={CARD}>
             <div className="flex items-center justify-between gap-3">
-              <h3 id="cat-card-info" className="text-base font-semibold text-gray-900">
+              <h3 id="cat-card-info" className={CARD_HEADING}>
                 Thông tin
               </h3>
               <div className="w-44">
@@ -218,11 +228,12 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
               error={errors.parentId}
             />
             <div>
-              <span aria-hidden="true" className="mb-1 block text-sm font-medium text-gray-700">
+              {/* A real label names the select (it was a hidden span plus an aria-label; the words are the same). */}
+              <label htmlFor="cat-showOnHome" className={LABEL}>
                 Hiển thị trang chủ
-              </span>
+              </label>
               <Select
-                aria-label="Hiển thị trang chủ"
+                id="cat-showOnHome"
                 options={SHOW_ON_HOME_OPTIONS}
                 value={values.showOnHome ? "yes" : "no"}
                 onChange={(v) => set("showOnHome", v === "yes")}
@@ -233,9 +244,9 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
             <TagInput label="Tag website" tags={values.tags} onChange={(t) => set("tags", t)} error={errors.tags} />
           </section>
 
-          <div className="space-y-4">
-            <section aria-labelledby="cat-card-meta" className={cardClass}>
-              <h3 id="cat-card-meta" className="text-base font-semibold text-gray-900">
+          <div className="min-w-0 space-y-4">
+            <section aria-labelledby="cat-card-meta" className={CARD}>
+              <h3 id="cat-card-meta" className={CARD_HEADING}>
                 Meta tag
               </h3>
               {text("metaTitle", "Tiêu đề trang")}
@@ -243,8 +254,8 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
               {text("metaKeywords", "Từ khóa trang")}
             </section>
 
-            <section aria-labelledby="cat-card-image" className={cardClass}>
-              <h3 id="cat-card-image" className="text-base font-semibold text-gray-900">
+            <section aria-labelledby="cat-card-image" className={CARD}>
+              <h3 id="cat-card-image" className={CARD_HEADING}>
                 Ảnh
               </h3>
               <CategoryFileField
@@ -267,8 +278,8 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
           </div>
         </div>
 
-        <section aria-labelledby="cat-card-content" className={`${cardClass} mt-4`}>
-          <h3 id="cat-card-content" className="text-base font-semibold text-gray-900">
+        <section aria-labelledby="cat-card-content" className={CARD}>
+          <h3 id="cat-card-content" className={CARD_HEADING}>
             Mô tả chi tiết
           </h3>
           <RichTextEditor
@@ -277,19 +288,12 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
             invalid={!!errors.contentHtml}
             describedBy={errors.contentHtml ? "cat-contentHtml-error" : undefined}
           />
-          {errors.contentHtml && (
-            <p id="cat-contentHtml-error" role="alert" className="text-xs text-danger-600">
-              {errors.contentHtml}
-            </p>
-          )}
+          <FieldError id="cat-contentHtml" message={errors.contentHtml} />
         </section>
 
-        <div className="mt-6 flex gap-3">
-          <Button
-            type="submit"
-            loading={submitting}
-            className="bg-green-700 hover:bg-green-800 focus-visible:ring-green-600 disabled:bg-green-300"
-          >
+        <div className="flex flex-wrap gap-3">
+          {/* "Lưu" was green and takes the accent (OQ-287-6). */}
+          <Button type="submit" variant="primary" loading={submitting}>
             Lưu
           </Button>
           <Button type="button" variant="secondary" disabled={submitting} onClick={() => router.push(LIST_PATH)}>

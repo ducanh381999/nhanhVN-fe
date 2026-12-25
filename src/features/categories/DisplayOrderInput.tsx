@@ -7,6 +7,7 @@
  * The "Đã lưu" confirmation is announced by the list screen (the row is replaced by the reload).
  */
 import React, { useRef, useState } from "react";
+import { inputClasses } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
 
 export const DISPLAY_ORDER_ERROR = "Thứ tự phải là số nguyên từ 0 đến 9999.";
@@ -78,10 +79,10 @@ export function DisplayOrderInput({ categoryName, value, onSave }: DisplayOrderI
             void commit();
           }
         }}
-        className="h-8 w-20 rounded border border-gray-300 bg-white px-2 text-right text-sm tabular-nums outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400"
+        className={inputClasses("sm", "w-20 px-2 text-right tabular-nums aria-invalid:border-danger")}
       />
       {message && (
-        <p role="alert" className="mt-1 max-w-48 text-xs text-danger-600">
+        <p role="alert" className="mt-1 max-w-48 wrap-anywhere text-xs text-danger">
           {message}
         </p>
       )}

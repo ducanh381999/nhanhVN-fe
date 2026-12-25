@@ -46,6 +46,7 @@
   --warning-tint: rgb(146 64 14 / 0.1);
   --danger: #b91c1c;
   --danger-tint: rgb(185 28 28 / 0.1);
+  --danger-hover: #991b1b; /* the destructive button fill on hover; white on it is checked in the contrast test */
 
   /* Modal backdrop */
   --scrim: rgb(24 24 27 / 0.4);
@@ -89,6 +90,7 @@
   --color-warning-tint: var(--warning-tint);
   --color-danger: var(--danger);
   --color-danger-tint: var(--danger-tint);
+  --color-danger-hover: var(--danger-hover);
 
   --color-scrim: var(--scrim);
 
@@ -188,20 +190,10 @@
 
 @theme {
   /*
-   * Interim accent ramp (AC-007-17): the placeholder blue primary-* is replaced in place by the
-   * approved teal so every existing primary-* consumer takes the accent at once. 600 and 700 reach
-   * 4.5:1 on white. New code uses the semantic names (accent, ring). Removed by T-271 when unused.
+   * The interim numbered ramps primary-50..900 and danger-50..900 are gone (T-271, P-3): no
+   * component uses a numbered step any more. New code uses the semantic names (accent, ring, danger,
+   * danger-hover).
    */
-  --color-primary-50: #f0fdfa;
-  --color-primary-100: #ccfbf1;
-  --color-primary-200: #99f6e4;
-  --color-primary-300: #5eead4;
-  --color-primary-400: #2dd4bf;
-  --color-primary-500: #0d9488;
-  --color-primary-600: #0f766e;
-  --color-primary-700: #115e59;
-  --color-primary-800: #134e4a;
-  --color-primary-900: #0f3d3a;
 
   /* Semantic scales (kept: existing consumers) */
   --color-success-50: #f0fdf4;
@@ -215,17 +207,6 @@
   --color-warning-500: #f59e0b;
   --color-warning-700: #b45309;
   --color-warning-900: #78350f;
-
-  /* Danger: steps 200, 300, 600 and 800 were used in 42 lines but never defined (technical-design 23.1). Interim until T-271. */
-  --color-danger-50: #fff1f2;
-  --color-danger-100: #ffe4e6;
-  --color-danger-200: #fecaca;
-  --color-danger-300: #fca5a5;
-  --color-danger-500: #ef4444;
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
-  --color-danger-800: #991b1b;
-  --color-danger-900: #7f1d1d;
 
   /* Type scale: overrides Tailwind's defaults in place so one scale exists (ADR-027 D-2) */
   --text-xs: 12px;

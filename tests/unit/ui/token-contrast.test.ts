@@ -94,11 +94,12 @@ for (const s of ["--surface-page", "--surface-card", "--surface-raised"] as cons
   pairs.push({ name: `--accent-ink on --accent-subtle over ${s}`, fg: () => parseColour("--accent-ink"), bg: tinted, min: TEXT });
 }
 
-// Semantic text on the card and on its own tint over card and page; white on the danger fill.
+// Semantic text on the card and on its own tint over card, page and raised surface (an Alert can sit on
+// any of the three); white on the danger fill and on its hover fill.
 for (const k of ["success", "warning", "danger"]) {
   const fg = parseColour(`--${k}`);
   pairs.push({ name: `--${k} on --surface-card`, fg: () => fg, bg: card, min: TEXT });
-  for (const s of ["--surface-card", "--surface-page"] as const) {
+  for (const s of ["--surface-card", "--surface-page", "--surface-raised"] as const) {
     pairs.push({
       name: `--${k} on --${k}-tint over ${s}`,
       fg: () => fg,
@@ -108,14 +109,8 @@ for (const k of ["success", "warning", "danger"]) {
   }
 }
 pairs.push({ name: "white on --danger", fg: () => WHITE, bg: parseColour("--danger"), min: TEXT });
-
-// The interim primary ramp: steps 600 and 700 are used for text and fills on white.
-for (const step of ["600", "700"]) {
-  pairs.push({ name: `--color-primary-${step} on white`, fg: () => parseColour(`--color-primary-${step}`), bg: WHITE, min: TEXT });
-  pairs.push({ name: `white on --color-primary-${step}`, fg: () => WHITE, bg: parseColour(`--color-primary-${step}`), min: TEXT });
-}
-pairs.push({ name: "white on --color-danger-600", fg: () => WHITE, bg: parseColour("--color-danger-600"), min: TEXT });
-pairs.push({ name: "white on --color-danger-800", fg: () => WHITE, bg: parseColour("--color-danger-800"), min: TEXT });
+// The destructive Button's hover fill (T-271, P-3). It replaces the numbered danger-800 step.
+pairs.push({ name: "white on --danger-hover", fg: () => WHITE, bg: parseColour("--danger-hover"), min: TEXT });
 
 // UI components: control border, focus ring and the accent as a control fill, against the surfaces they sit on.
 for (const s of ["--surface-page", "--surface-card", "--surface-raised"] as const) {
@@ -138,10 +133,12 @@ describe("design token contrast (AC-007-18)", () => {
 });
 
 describe("token declarations", () => {
-  it("defines the danger steps 200, 300, 600 and 800 that components use (Q-246-5)", () => {
-    for (const step of ["200", "300", "600", "800"]) {
-      expect(vars.has(`--color-danger-${step}`), `--color-danger-${step}`).toBe(true);
-    }
+  it("declares the destructive hover token and no numbered primary or danger step is left (T-271, P-3)", () => {
+    expect(vars.has("--danger-hover"), "--danger-hover").toBe(true);
+    expect(vars.get("--color-danger-hover")).toBe("var(--danger-hover)");
+    // The interim ramps (primary-50..900, danger-50..900) were removed once no component used a step.
+    const numbered = [...vars.keys()].filter((name) => /^--color-(?:primary|danger)-\d{2,3}$/.test(name));
+    expect(numbered).toEqual([]);
   });
 
   it("keeps the menu layer above the nav bar and below the modal layer (F-164)", () => {

@@ -52,5 +52,5 @@ export function CategoryThumbnail({ fileId, alt, className = "h-10 w-10" }: Cate
 
   if (!fileId || loaded?.id !== fileId) return null;
   // eslint-disable-next-line @next/next/no-img-element -- blob: object URL, next/image cannot optimise it
-  return <img src={loaded.url} alt={alt} className={`${className} rounded object-cover`} />;
+  return <img src={loaded.url} alt={alt} className={`${className} rounded-sm border border-line object-cover`} />;
 }

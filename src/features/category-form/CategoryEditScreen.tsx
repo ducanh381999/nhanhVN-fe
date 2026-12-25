@@ -4,6 +4,7 @@
 import React from "react";
 import { useParams } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getCategory } from "@/features/categories/categories-api";
 import type { CategoryDetail } from "@/features/categories/types";
@@ -21,7 +22,13 @@ export function CategoryEditScreen() {
   if (status === "loading") {
     return (
       <PageContainer title="Sửa danh mục">
-        <div role="status" aria-busy="true" className="text-sm text-gray-600">
+        <div role="status" aria-busy="true" className="flex items-center gap-2 text-sm text-text-2">
+          {/* Same look as the shared Spinner; the status region around it carries the text. */}
+          <span
+            aria-hidden="true"
+            data-essential-motion
+            className="inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent"
+          />
           Đang tải thông tin danh mục...
         </div>
       </PageContainer>
@@ -32,17 +39,21 @@ export function CategoryEditScreen() {
     const notFound = error?.status === 404;
     return (
       <PageContainer title="Sửa danh mục">
-        <div role="alert" className="text-sm text-gray-700">
+        <Alert
+          variant="error"
+          action={
+            notFound ? undefined : (
+              <Button variant="secondary" size="sm" onClick={retry}>
+                Thử lại
+              </Button>
+            )
+          }
+        >
           <p>{notFound ? "Không tìm thấy danh mục" : "Không tải được thông tin danh mục."}</p>
           {!notFound && error?.problem?.traceId && (
-            <p className="mt-1 text-xs text-gray-500">Trace: {error.problem.traceId}</p>
+            <p className="mt-1 font-mono text-xs text-text-2">Trace: {error.problem.traceId}</p>
           )}
-          {!notFound && (
-            <Button variant="secondary" size="sm" className="mt-3" onClick={retry}>
-              Thử lại
-            </Button>
-          )}
-        </div>
+        </Alert>
       </PageContainer>
     );
   }
