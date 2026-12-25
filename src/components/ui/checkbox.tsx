@@ -10,6 +10,8 @@ export interface CheckboxProps {
   label?: string;
   disabled?: boolean;
   className?: string;
+  /** Accessible name of a tick that has no visible `label` (a table row tick named "Chọn <mã>"). Passed to the input (O-43). */
+  "aria-label"?: string;
 }
 
 export function Checkbox({
@@ -19,6 +21,7 @@ export function Checkbox({
   label,
   disabled = false,
   className = "",
+  "aria-label": ariaLabel,
 }: CheckboxProps) {
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
@@ -42,6 +45,7 @@ export function Checkbox({
         ref={ref}
         id={id}
         type="checkbox"
+        aria-label={ariaLabel}
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}

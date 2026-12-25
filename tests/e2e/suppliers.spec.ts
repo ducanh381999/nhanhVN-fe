@@ -872,6 +872,35 @@ test.describe("supplier list with stubbed data (T-268)", () => {
     expect(await dialog.evaluate((el) => el.contains(document.activeElement)), "focus stays in the dialog after 6 Tab stops").toBe(true);
   });
 
+  test("BUG-027 (P-1): a supplier name of 60 unbroken characters stays inside the deactivation dialog at 360, 768 and 1280", async ({
+    page,
+  }) => {
+    test.slow();
+    // One supplier whose whole name is 60 characters with no space: the sentence of the dialog has no break point of its own.
+    state.suppliers = { items: [{ ...SUPPLIER_ITEMS[0], name: UNBROKEN }], page: 1, pageSize: 50, totalCount: 1 };
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(SUPPLIERS);
+    await supplierListLoaded(page);
+    const menu = await openMenuByKeyboard(page, supplierRowTrigger(page, 0));
+    const dialog = await activateItem(page, menu.getByRole("menuitem", { name: "Ngừng giao dịch", exact: true }), "Ngừng giao dịch");
+    const sentence = dialog.getByText(`Bạn có chắc muốn ngừng giao dịch với nhà cung cấp "${UNBROKEN}"?`, { exact: true });
+    await expect(sentence).toBeVisible();
+    await expectDialogFits(page, dialog, "deactivation dialog with an unbroken 60-character name");
+    for (const width of SCROLL_CHECK_WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(
+          async () => {
+            const [s, d] = await Promise.all([sentence.boundingBox(), dialog.boundingBox()]);
+            return s && d ? s.x >= d.x - 0.5 && s.x + s.width <= d.x + d.width + 0.5 : false;
+          },
+          { message: `the sentence lies inside the dialog at ${width}` },
+        )
+        .toBe(true);
+    }
+    await expectAxeAtAllWidths(page, `${SUPPLIERS} with the deactivation dialog and an unbroken 60-character name`);
+  });
+
   test("the export answers: nothing to export is a status line, an error is an Alert, the limit sentence is shown; no axe violations, no overflow", async ({
     page,
   }) => {

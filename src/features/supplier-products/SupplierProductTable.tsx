@@ -4,6 +4,7 @@ import React from "react";
 import { Ellipsis, SearchX } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuItem } from "@/components/ui/menu";
@@ -34,13 +35,6 @@ const HEADERS = [
   "Mã sản phẩm NCC",
 ];
 const COLS = HEADERS.length + 2; // checkbox + actions
-
-/**
- * The shared Checkbox takes only a visible label, and these ticks are named by `aria-label` ("Chọn
- * tất cả", "Chọn <mã>"), so they stay native inputs with the class string of the shared Checkbox.
- */
-const CHECKBOX =
-  "size-4 rounded-sm border-line-strong accent-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
  * The shared Table gives the scroll container a name, a tab stop, a ring and `relative` (the last
@@ -94,14 +88,7 @@ export function SupplierProductTable({
       <THead>
         <tr className="h-row border-b border-line">
           <Th className="w-10">
-            <input
-              type="checkbox"
-              className={CHECKBOX}
-              aria-label="Chọn tất cả"
-              checked={allChecked}
-              disabled={loading}
-              onChange={(e) => onToggleAll(e.target.checked)}
-            />
+            <Checkbox aria-label="Chọn tất cả" checked={allChecked} disabled={loading} onChange={onToggleAll} />
           </Th>
           {HEADERS.map((h) => (
             <Th key={h} className="whitespace-nowrap">
@@ -146,13 +133,7 @@ function Row({
   return (
     <Tr selected={checked}>
       <Td>
-        <input
-          type="checkbox"
-          className={CHECKBOX}
-          aria-label={`Chọn ${item.productCode}`}
-          checked={checked}
-          onChange={onToggle}
-        />
+        <Checkbox aria-label={`Chọn ${item.productCode}`} checked={checked} onChange={() => onToggle()} />
       </Td>
       <Td className="min-w-40 wrap-anywhere">{item.supplierName}</Td>
       <Td code className="whitespace-nowrap text-text-2">

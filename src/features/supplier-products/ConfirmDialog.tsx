@@ -27,7 +27,8 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Dialog title={title} dismissable={!pending} onClose={onCancel}>
-      <p className="mt-2 text-base text-text-2">{message}</p>
+      {/* wrap-anywhere: a name with no space (60 characters or more) must not widen the dialog (BUG-027, P-1). */}
+      <p className="mt-2 text-base text-text-2 wrap-anywhere">{message}</p>
       {error && (
         <Alert variant="error" className="mt-2">
           {error}
