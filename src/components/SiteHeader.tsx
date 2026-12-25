@@ -17,22 +17,22 @@ export function SiteHeader() {
   const { user, loading, error } = useCurrentUser();
 
   return (
-    <header className="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-3">
-      <span className="text-base font-semibold text-gray-900">nhanhVN</span>
+    <header className="flex items-center justify-between border-b border-line bg-surface-chrome px-6 py-3">
+      <span className="text-base font-medium text-text">nhanhVN</span>
 
       <div className="flex items-center gap-3">
         {loading ? (
           <span
             role="status"
             aria-label="Đang tải thông tin người dùng"
-            className="text-sm text-gray-400"
+            className="text-sm text-text-3"
           >
             ...
           </span>
         ) : user ? (
           <>
             <span
-              className="text-sm text-gray-700"
+              className="text-sm text-text-2"
               aria-label={`Người dùng: ${user.username}`}
             >
               {user.username}
@@ -43,7 +43,7 @@ export function SiteHeader() {
           <>
             {/* Error state: show placeholder but keep LogoutButton accessible */}
             <span
-              className="text-sm text-gray-400"
+              className="text-sm text-text-3"
               aria-label="Không thể tải thông tin người dùng"
             >
               –

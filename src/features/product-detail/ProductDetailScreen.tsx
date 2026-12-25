@@ -14,7 +14,7 @@ export function ProductDetailScreen() {
   return (
     <PageContainer breadcrumbs={[{ label: "Sản phẩm", href: "/products" }, { label: "Chi tiết" }]}>
       {isProductId(id) ? (
-        <div className="overflow-hidden rounded border border-gray-200">
+        <div className="overflow-hidden rounded-card border border-line bg-surface-card">
           <ProductDetailView key={id} productId={id} />
         </div>
       ) : (

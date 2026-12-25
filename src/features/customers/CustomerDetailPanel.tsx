@@ -2,13 +2,27 @@
 
 /**
  * CustomerDetailPanel — SCR-019.
- * Slide-in right panel showing customer detail.
+ * Panel from the right edge showing customer detail, on the shared modal surface (ADR-027 D-4):
+ * the page behind is inert, focus stays inside, Escape closes, focus returns to the opener.
  * EP-021 (load), EP-024 (delete).
  * AC-017-16..22.
+ *
+ * Restyle (T-265, REQ-007 v3): tokens and shared components only. The tabs, the "Thông tin"
+ * groups and rows, the delete confirmation, the 409 message and every word are the ones the code
+ * already had. The shared surface always titles its dialog, so the title "Chi tiết khách hàng"
+ * (the panel's existing accessible name) is read by screen readers and not shown; the header
+ * keeps the customer name and code (AC-007-24).
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ModalSurface } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
+import { Menu, MenuItem } from "@/components/ui/menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useApiClient } from "@/lib/api/use-api-client";
 import { getCustomer, deleteCustomer } from "./customers-api";
@@ -41,6 +55,22 @@ const GENDER_LABELS: Record<string, string> = {
   other: "Khác",
 };
 
+/**
+ * The look of the shared Drawer at the panel's old width (32 rem). The shared Drawer cannot hide
+ * its required title (it takes no class), so the surface is used directly, as the product detail
+ * modal and the product filter drawer do: the title h3 is visually hidden.
+ */
+const PANEL_CLASS =
+  "inset-y-0 right-0 flex h-full w-full max-w-lg flex-col overflow-y-auto rounded-l-panel border-l border-line bg-surface-card p-5 shadow-modal *:data-[slot=dialog-title]:sr-only " +
+  "data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out";
+
+// Tabs: accent underline on the active one, muted text on the others (same as the list tabs).
+const TAB_BASE =
+  "-mb-px whitespace-nowrap rounded-t-control border-b-2 px-3 py-2 text-base transition-colors duration-(--dur-hover) ease-ui " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+const TAB_ACTIVE = "border-accent font-medium text-text";
+const TAB_IDLE = "border-transparent text-text-2 hover:text-text";
+
 function formatDate(isoDate: string | null): string {
   if (!isoDate) return "—";
   try {
@@ -52,13 +82,18 @@ function formatDate(isoDate: string | null): string {
   }
 }
 
+/** Label (fixed 10 rem, muted) and value (wraps inside the row, so a long value never widens the panel). */
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-2 text-sm py-1">
-      <span className="w-40 shrink-0 text-gray-500">{label}</span>
-      <span className="text-gray-900 break-all">{value ?? "—"}</span>
+    <div className="flex gap-3 py-1 text-sm">
+      <span className="w-40 shrink-0 text-text-2">{label}</span>
+      <span className="min-w-0 wrap-anywhere text-text">{value ?? "—"}</span>
     </div>
   );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="mb-2 text-base font-medium text-text">{children}</h3>;
 }
 
 export function CustomerDetailPanel({
@@ -72,12 +107,21 @@ export function CustomerDetailPanel({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [showActionsMenu, setShowActionsMenu] = useState(false);
 
   const { status, data, error } = useApiResource<CustomerDetail>(
     (c) => getCustomer(c, customerId),
     `customer-detail-${customerId}`,
   );
+
+  // A click on the backdrop closes the panel (VC-19). The shared surface never closes on an outside
+  // click, so the overlay is watched here.
+  useEffect(() => {
+    function onDocumentClick(e: MouseEvent) {
+      if (e.target instanceof Element && e.target.closest('[data-slot="dialog-overlay"]')) onClose();
+    }
+    document.addEventListener("click", onDocumentClick);
+    return () => document.removeEventListener("click", onDocumentClick);
+  }, [onClose]);
 
   async function handleDelete() {
     setDeleting(true);
@@ -102,82 +146,48 @@ export function CustomerDetailPanel({
   }
 
   return (
-    <>
-      {/* Overlay */}
-      <div
-        className="fixed inset-0 bg-black/40 z-40"
-        aria-hidden="true"
-        onClick={onClose}
-      />
-
-      {/* Panel */}
-      <aside
-        className="fixed right-0 top-0 h-full w-full max-w-lg bg-white z-50 overflow-y-auto flex flex-col shadow-xl"
-        aria-label="Chi tiết khách hàng"
-      >
+    <ModalSurface title="Chi tiết khách hàng" onClose={onClose} contentClassName={PANEL_CLASS}>
+      <div className="flex flex-col gap-4">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-200">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             {status === "success" && data ? (
               <>
-                <h2 className="font-semibold text-gray-900 truncate">{data.name}</h2>
-                <p className="text-xs text-gray-500">{data.code}</p>
+                <h2 className="wrap-anywhere text-lg font-medium text-text">{data.name}</h2>
+                <p className="font-mono text-xs tabular-nums text-text-2">{data.code}</p>
               </>
             ) : status === "loading" ? (
-              <div className="h-5 w-32 rounded bg-gray-200 animate-pulse" />
+              <Skeleton className="h-5 w-32" />
             ) : (
-              <h2 className="font-semibold text-gray-900">Chi tiết khách hàng</h2>
+              <h2 className="text-lg font-medium text-text">Chi tiết khách hàng</h2>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Thao tác menu */}
-            <div className="relative">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowActionsMenu((v) => !v)}
-                aria-haspopup="menu"
-                aria-expanded={showActionsMenu}
-              >
-                Thao tác ▾
-              </Button>
-              {showActionsMenu && (
-                <div
-                  className="absolute right-0 top-full mt-1 w-36 rounded border border-gray-200 bg-white shadow-md z-10"
-                  role="menu"
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Thao tác menu (shared Menu: arrow keys, Escape, placed inside the viewport) */}
+            <Menu
+              panelClassName="w-36"
+              trigger={(props) => (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  {...props}
+                  rightIcon={<ChevronDown aria-hidden="true" strokeWidth={1.5} className="size-4" />}
                 >
-                  <button
-                    role="menuitem"
-                    className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                    onClick={() => {
-                      setShowActionsMenu(false);
-                      onEdit(customerId);
-                    }}
-                  >
-                    Sửa
-                  </button>
-                  <button
-                    role="menuitem"
-                    className="block w-full px-4 py-2 text-left text-sm text-danger-600 hover:bg-danger-50"
-                    onClick={() => {
-                      setShowActionsMenu(false);
-                      setShowDeleteConfirm(true);
-                    }}
-                  >
-                    Xóa
-                  </button>
-                </div>
+                  Thao tác
+                </Button>
               )}
-            </div>
+            >
+              <MenuItem onClick={() => onEdit(customerId)}>Sửa</MenuItem>
+              <MenuItem className="text-danger" onClick={() => setShowDeleteConfirm(true)}>
+                Xóa
+              </MenuItem>
+            </Menu>
             {/* Close button */}
-            <button
-              type="button"
+            <IconButton
               aria-label="Đóng"
               onClick={onClose}
-              className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-            >
-              ✕
-            </button>
+              icon={<X aria-hidden="true" strokeWidth={1.5} className="size-4" />}
+            />
           </div>
         </div>
 
@@ -186,15 +196,15 @@ export function CustomerDetailPanel({
           <div
             role="alertdialog"
             aria-label="Xác nhận xóa"
-            className="mx-4 mt-3 rounded border border-danger-200 bg-danger-50 p-3 text-sm"
+            className="rounded-card border border-danger/25 bg-danger-tint p-3 text-sm"
           >
-            <p className="font-medium text-danger-800">
+            <p className="font-medium text-danger">
               Bạn có chắc muốn xóa khách hàng này?
             </p>
             {deleteError && (
-              <p className="mt-1 text-danger-700">{deleteError}</p>
+              <p className="mt-1 text-danger">{deleteError}</p>
             )}
-            <div className="mt-2 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <Button
                 variant="destructive"
                 size="sm"
@@ -220,22 +230,18 @@ export function CustomerDetailPanel({
 
         {/* Tabs */}
         <div
-          className="flex border-b border-gray-200 px-4"
+          className="flex flex-wrap border-b border-line"
           role="tablist"
           aria-label="Chi tiết khách hàng"
         >
           {DETAIL_TABS.map((tab) => (
             <button
               key={tab.key}
+              type="button"
               role="tab"
               aria-selected={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={[
-                "px-3 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap",
-                activeTab === tab.key
-                  ? "border-primary-600 text-primary-600"
-                  : "border-transparent text-gray-600 hover:text-gray-900",
-              ].join(" ")}
+              className={cn(TAB_BASE, activeTab === tab.key ? TAB_ACTIVE : TAB_IDLE)}
             >
               {tab.label}
             </button>
@@ -243,38 +249,38 @@ export function CustomerDetailPanel({
         </div>
 
         {/* Tab content */}
-        <div className="flex-1 p-4" role="tabpanel">
+        <div role="tabpanel">
           {activeTab !== "info" ? (
-            <div className="flex items-center justify-center py-12 text-sm text-gray-400">
+            <div className="flex items-center justify-center py-12 text-center text-sm text-text-2">
               Chức năng đang phát triển
             </div>
           ) : status === "loading" ? (
             <LoadingSkeleton />
           ) : status === "error" ? (
-            <div className="text-sm text-danger-600">
+            <Alert variant="error">
               <p>Không tải được thông tin khách hàng.</p>
               {error?.problem?.traceId && (
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="mt-1 font-mono text-xs text-text-2">
                   Trace: {error.problem.traceId}
                 </p>
               )}
-            </div>
+            </Alert>
           ) : data ? (
             <InfoTab data={data} />
           ) : null}
         </div>
-      </aside>
-    </>
+      </div>
+    </ModalSurface>
   );
 }
 
 function LoadingSkeleton() {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Đang tải...">
+    <div role="status" className="space-y-3" aria-busy="true" aria-label="Đang tải...">
       {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="flex gap-2">
-          <div className="h-4 w-32 rounded bg-gray-200 animate-pulse" />
-          <div className="h-4 flex-1 rounded bg-gray-200 animate-pulse" />
+        <div key={i} className="flex gap-3">
+          <Skeleton className="h-4 w-32 shrink-0" />
+          <Skeleton className="h-4 flex-1" />
         </div>
       ))}
     </div>
@@ -285,12 +291,10 @@ function InfoTab({ data }: { data: CustomerDetail }) {
   const stats = data.stats;
 
   return (
-    <div className="space-y-6">
+    <div className="divide-y divide-line">
       {/* Basic info */}
-      <section aria-label="Thông tin chính">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Thông tin chính
-        </h3>
+      <section aria-label="Thông tin chính" className="py-4 first:pt-0">
+        <SectionTitle>Thông tin chính</SectionTitle>
         <InfoRow label="Mã khách hàng" value={data.code} />
         <InfoRow label="Loại khách" value={TYPE_LABELS[data.type] ?? data.type} />
         <InfoRow label="Nhóm" value={data.groupName} />
@@ -308,10 +312,8 @@ function InfoTab({ data }: { data: CustomerDetail }) {
       </section>
 
       {/* Contact */}
-      <section aria-label="Liên hệ">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Liên hệ
-        </h3>
+      <section aria-label="Liên hệ" className="py-4">
+        <SectionTitle>Liên hệ</SectionTitle>
         <InfoRow label="Số điện thoại" value={data.phone} />
         <InfoRow label="Email" value={data.email} />
         <InfoRow
@@ -324,7 +326,7 @@ function InfoTab({ data }: { data: CustomerDetail }) {
                       href={data.facebook}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="text-primary-600 underline"
+                      className="rounded-sm text-accent-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {data.facebook}
                     </a>
@@ -340,10 +342,8 @@ function InfoTab({ data }: { data: CustomerDetail }) {
       </section>
 
       {/* Address */}
-      <section aria-label="Địa chỉ">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Địa chỉ
-        </h3>
+      <section aria-label="Địa chỉ" className="py-4">
+        <SectionTitle>Địa chỉ</SectionTitle>
         {(data.province3 ?? data.district3 ?? data.ward3) && (
           <InfoRow
             label="Địa chỉ 3 cấp"
@@ -362,10 +362,8 @@ function InfoTab({ data }: { data: CustomerDetail }) {
       </section>
 
       {/* Referral / salesperson */}
-      <section aria-label="Giới thiệu và bán hàng">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Giới thiệu và bán hàng
-        </h3>
+      <section aria-label="Giới thiệu và bán hàng" className="py-4">
+        <SectionTitle>Giới thiệu và bán hàng</SectionTitle>
         <InfoRow
           label="Khách giới thiệu"
           value={
@@ -379,10 +377,8 @@ function InfoTab({ data }: { data: CustomerDetail }) {
 
       {/* Company */}
       {(data.companyName ?? data.taxCode ?? data.companyAddress) && (
-        <section aria-label="Công ty">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Công ty
-          </h3>
+        <section aria-label="Công ty" className="py-4">
+          <SectionTitle>Công ty</SectionTitle>
           <InfoRow label="Tên công ty" value={data.companyName} />
           <InfoRow label="Mã số thuế" value={data.taxCode} />
           <InfoRow label="Địa chỉ công ty" value={data.companyAddress} />
@@ -391,23 +387,19 @@ function InfoTab({ data }: { data: CustomerDetail }) {
 
       {/* Note */}
       {data.note && (
-        <section aria-label="Ghi chú">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Ghi chú
-          </h3>
-          <p className="text-sm text-gray-700 whitespace-pre-wrap">{data.note}</p>
+        <section aria-label="Ghi chú" className="py-4">
+          <SectionTitle>Ghi chú</SectionTitle>
+          <p className="wrap-anywhere whitespace-pre-wrap text-sm text-text">{data.note}</p>
         </section>
       )}
 
       {/* Tags */}
       {data.tags.length > 0 && (
-        <section aria-label="Nhãn">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Nhãn
-          </h3>
-          <div className="flex flex-wrap gap-1">
+        <section aria-label="Nhãn" className="py-4">
+          <SectionTitle>Nhãn</SectionTitle>
+          <div className="flex flex-wrap gap-2">
             {data.tags.map((tag) => (
-              <Badge key={tag} variant="info" size="sm">
+              <Badge key={tag} variant="info" size="sm" className="max-w-full wrap-anywhere">
                 {tag}
               </Badge>
             ))}
@@ -416,10 +408,8 @@ function InfoTab({ data }: { data: CustomerDetail }) {
       )}
 
       {/* Stats — always null in MVP (ADR-021) */}
-      <section aria-label="Lịch sử giao dịch">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Lịch sử giao dịch
-        </h3>
+      <section aria-label="Lịch sử giao dịch" className="py-4 last:pb-0">
+        <SectionTitle>Lịch sử giao dịch</SectionTitle>
         <InfoRow
           label="Tổng số hoá đơn"
           value={stats.invoiceCount != null ? String(stats.invoiceCount) : "—"}

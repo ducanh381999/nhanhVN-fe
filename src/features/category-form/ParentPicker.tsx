@@ -78,6 +78,7 @@ export function ParentPicker({ value, initialLabel, excludeId, onChange, error }
         error={error}
       />
       {value !== null && (
+        // min-h-6: a 24 px target (WCAG 2.5.8); the link colour is the accent ink token.
         <button
           type="button"
           onClick={() => {
@@ -85,7 +86,7 @@ export function ParentPicker({ value, initialLabel, excludeId, onChange, error }
             setText("");
             onChange(null);
           }}
-          className="mt-1 text-xs text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary-500"
+          className="mt-1 inline-flex min-h-6 items-center rounded-sm text-sm text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Xóa danh mục cha
         </button>

@@ -13,6 +13,7 @@ export function BalancesCard() {
   return (
     <DashboardCard id="balances" title="Số dư ví" state="success">
       <EmptyState
+        className="py-8"
         title="Chưa hỗ trợ"
         description="Chưa có nguồn dữ liệu số dư (EP-018 đã bỏ khỏi phạm vi)."
       />

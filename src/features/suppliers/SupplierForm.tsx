@@ -3,13 +3,19 @@
 /**
  * SupplierForm — SCR-021 (add + edit). EP-030, EP-032.
  * AC-018-7..19, AC-018-48.
+ *
+ * Restyle (T-268, REQ-007 v3): tokens and the shared Input, Select, Button and Alert only. The two
+ * cards, the field order, the option sets, the validation rules and every message are the ones the
+ * code already had.
  */
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, inputClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useApiClient } from "@/lib/api/use-api-client";
 import type { ApiError } from "@/lib/api/client";
 import { createSupplier, updateSupplier } from "./suppliers-api";
@@ -130,6 +136,29 @@ const TYPE_OPTIONS = [
   { value: "business", label: "Doanh nghiệp" },
 ];
 
+const LABEL = "mb-1 block text-sm font-medium text-text-2";
+/** Danger border on a field that has an error; it applies only while `aria-invalid` is set (PD-18). */
+const INVALID = "aria-invalid:border-danger";
+/** The two cards: one raised surface each, one padding. */
+const CARD = "min-w-0 space-y-4 rounded-card border border-line bg-surface-card p-4 sm:p-5";
+
+/** Links a field to its message: `aria-invalid` and `aria-describedby` while it has an error. */
+function fieldProps(id: string, error?: string) {
+  return {
+    "aria-invalid": error ? (true as const) : undefined,
+    "aria-describedby": error ? `${id}-error` : undefined,
+  };
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-danger">
+      {message}
+    </p>
+  );
+}
+
 export function SupplierForm({ initialData }: SupplierFormProps) {
   const router = useRouter();
   const client = useApiClient();
@@ -195,10 +224,10 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
     const err = errors[key];
     return (
       <div>
-        <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
+        <label htmlFor={id} className={LABEL}>
           {label}
           {opts.required && (
-            <span aria-hidden="true" className="ml-1 text-danger-600">
+            <span aria-hidden="true" className="ml-1 text-danger">
               *
             </span>
           )}
@@ -209,20 +238,41 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
           maxLength={opts.maxLength}
           inputMode={opts.inputMode}
           aria-required={opts.required ? "true" : undefined}
-          aria-invalid={err ? "true" : undefined}
-          aria-describedby={err ? `${id}-error` : undefined}
+          className={INVALID}
+          {...fieldProps(id, err)}
           onChange={(e) => set(key, e.target.value as never)}
         />
-        {err && (
-          <p id={`${id}-error`} role="alert" className="mt-0.5 text-xs text-danger-600">
-            {err}
-          </p>
-        )}
+        <FieldError id={id} message={err} />
       </div>
     );
   }
 
-  const cardClass = "rounded border border-gray-200 bg-white p-4 space-y-4";
+  /** A shared Select named by a real label (it was a hidden span plus an aria-label; the words are the same). */
+  function choice(
+    key: "status" | "type",
+    label: string,
+    options: { value: string; label: string }[],
+    onChange: (value: string) => void,
+  ) {
+    const id = `sup-${key}`;
+    const err = errors[key];
+    return (
+      <div>
+        <label htmlFor={id} className={LABEL}>
+          {label}
+        </label>
+        <Select
+          id={id}
+          options={options}
+          value={fields[key]}
+          className={INVALID}
+          {...fieldProps(id, err)}
+          onChange={(v) => onChange(v as string)}
+        />
+        <FieldError id={id} message={err} />
+      </div>
+    );
+  }
 
   return (
     <PageContainer
@@ -232,60 +282,26 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
         { label: isEdit ? "Sửa" : "Thêm mới" },
       ]}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} noValidate>
-        {submitError && (
-          <div role="alert" className="mb-4 rounded border border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700">
-            {submitError}
-          </div>
-        )}
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
+        {submitError && <Alert variant="error">{submitError}</Alert>}
         <div className="grid gap-4 lg:grid-cols-2">
-          <section aria-labelledby="sup-card-info" className={cardClass}>
-            <h3 id="sup-card-info" className="text-base font-semibold text-gray-900">
+          <section aria-labelledby="sup-card-info" className={CARD}>
+            <h3 id="sup-card-info" className="text-lg font-medium text-text">
               Thông tin
             </h3>
-            <div>
-              <span aria-hidden="true" className="mb-1 block text-sm font-medium text-gray-700">
-                Trạng thái
-              </span>
-              <Select
-                aria-label="Trạng thái"
-                options={STATUS_OPTIONS}
-                value={fields.status}
-                onChange={(v) => set("status", v as SupplierStatus)}
-              />
-              {errors.status && (
-                <p role="alert" className="mt-0.5 text-xs text-danger-600">
-                  {errors.status}
-                </p>
-              )}
-            </div>
+            {choice("status", "Trạng thái", STATUS_OPTIONS, (v) => set("status", v as SupplierStatus))}
             {text("name", "Tên", { required: true, maxLength: 255 })}
             {text("code", "Mã", { maxLength: 50 })}
             {text("phone", "Số điện thoại", { maxLength: 10, inputMode: "numeric" })}
             {text("email", "Email", { maxLength: 255 })}
             {text("address", "Địa chỉ", { maxLength: 255 })}
             {text("taxNumber", "Mã số thuế", { maxLength: 13, inputMode: "numeric" })}
-            <div>
-              <span aria-hidden="true" className="mb-1 block text-sm font-medium text-gray-700">
-                Loại
-              </span>
-              <Select
-                aria-label="Loại"
-                options={TYPE_OPTIONS}
-                value={fields.type}
-                onChange={(v) => set("type", v as SupplierType)}
-              />
-              {errors.type && (
-                <p role="alert" className="mt-0.5 text-xs text-danger-600">
-                  {errors.type}
-                </p>
-              )}
-            </div>
+            {choice("type", "Loại", TYPE_OPTIONS, (v) => set("type", v as SupplierType))}
             {text("idCardNumber", "CMND | CCCD", { maxLength: 12, inputMode: "numeric" })}
           </section>
 
-          <section aria-labelledby="sup-card-pay" className={cardClass}>
-            <h3 id="sup-card-pay" className="text-base font-semibold text-gray-900">
+          <section aria-labelledby="sup-card-pay" className={CARD}>
+            <h3 id="sup-card-pay" className="text-lg font-medium text-text">
               Thanh toán
             </h3>
             {text("bankName", "Ngân hàng", { maxLength: 255 })}
@@ -293,33 +309,27 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
             {text("bankAccountNumber", "Số tài khoản", { maxLength: 255, inputMode: "numeric" })}
             {text("bankAccountHolder", "Chủ tài khoản", { maxLength: 255 })}
             <div>
-              <label htmlFor="sup-note" className="mb-1 block text-sm font-medium text-gray-700">
+              <label htmlFor="sup-note" className={LABEL}>
                 Ghi chú
               </label>
+              {/* The textarea takes the same focus pattern as the inputs: the shared `inputClasses()`. */}
               <textarea
                 id="sup-note"
                 rows={4}
                 maxLength={2000}
                 value={fields.note}
-                aria-invalid={errors.note ? "true" : undefined}
                 onChange={(e) => set("note", e.target.value)}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                className={inputClasses("md", cn("h-auto py-2", INVALID))}
+                {...fieldProps("sup-note", errors.note)}
               />
-              {errors.note && (
-                <p role="alert" className="mt-0.5 text-xs text-danger-600">
-                  {errors.note}
-                </p>
-              )}
+              <FieldError id="sup-note" message={errors.note} />
             </div>
           </section>
         </div>
 
-        <div className="mt-6 flex gap-3">
-          <Button
-            type="submit"
-            loading={submitting}
-            className="bg-green-700 hover:bg-green-800 focus-visible:ring-green-600 disabled:bg-green-300"
-          >
+        <div className="flex flex-wrap gap-3">
+          {/* "Lưu" was green and takes the accent (OQ-287-6). */}
+          <Button type="submit" variant="primary" loading={submitting}>
             Lưu
           </Button>
           <Button

@@ -1,75 +1,74 @@
 "use client";
 
 import React, { useState } from "react";
+import { cn } from "@/lib/utils";
+import {
+  Tooltip as TooltipRoot,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./primitives/tooltip";
+
+/** Mount once near the app root; every Tooltip needs it (see the protected layout). */
+export { TooltipProvider };
 
 export interface TooltipProps {
   content: string;
   placement?: "top" | "bottom" | "left" | "right";
   children: React.ReactNode;
+  /** Classes of the trigger: the wrapper span, or the single child element itself (F-166). */
   className?: string;
 }
 
-const placementClasses: Record<
-  NonNullable<TooltipProps["placement"]>,
-  { wrapper: string; arrow: string }
-> = {
-  top: {
-    wrapper: "bottom-full left-1/2 mb-1.5 -translate-x-1/2",
-    arrow:
-      "top-full left-1/2 -translate-x-1/2 border-l-transparent border-r-transparent border-b-transparent border-t-gray-800",
-  },
-  bottom: {
-    wrapper: "top-full left-1/2 mt-1.5 -translate-x-1/2",
-    arrow:
-      "bottom-full left-1/2 -translate-x-1/2 border-l-transparent border-r-transparent border-t-transparent border-b-gray-800",
-  },
-  left: {
-    wrapper: "right-full top-1/2 mr-1.5 -translate-y-1/2",
-    arrow:
-      "left-full top-1/2 -translate-y-1/2 border-t-transparent border-b-transparent border-r-transparent border-l-gray-800",
-  },
-  right: {
-    wrapper: "left-full top-1/2 ml-1.5 -translate-y-1/2",
-    arrow:
-      "right-full top-1/2 -translate-y-1/2 border-t-transparent border-b-transparent border-l-transparent border-r-gray-800",
-  },
-};
+/**
+ * Tooltip on Radix: opens on hover and on keyboard focus inside the wrapper, Escape
+ * dismisses it, and the trigger is linked to it with aria-describedby. Placement flips
+ * when there is no room.
+ */
+export function Tooltip({ content, placement = "top", children, className }: TooltipProps) {
+  const [open, setOpen] = useState(false);
 
-export function Tooltip({
-  content,
-  placement = "top",
-  children,
-  className = "",
-}: TooltipProps) {
-  const [visible, setVisible] = useState(false);
+  // One enabled host element (button, a, ...): it is the trigger itself, so the focused
+  // control carries aria-describedby. A disabled element gets no mouse events and a
+  // component may not forward props or a ref, so those keep the wrapper span.
+  const single =
+    React.isValidElement<{ disabled?: boolean; className?: string }>(children) &&
+    typeof children.type === "string" &&
+    !children.props.disabled;
+
+  // Radix opens on pointer move after a delay; mouse enter/leave opens at once,
+  // as the previous implementation did.
+  const hoverHandlers = {
+    onMouseEnter: () => setOpen(true),
+    onMouseLeave: () => setOpen(false),
+  };
 
   return (
-    <span
-      className={["relative inline-flex", className].filter(Boolean).join(" ")}
-      onMouseEnter={() => setVisible(true)}
-      onMouseLeave={() => setVisible(false)}
-      onFocus={() => setVisible(true)}
-      onBlur={() => setVisible(false)}
-    >
-      {children}
-      {visible && (
-        <span
-          role="tooltip"
-          className={[
-            "absolute z-50 whitespace-nowrap rounded bg-gray-800 px-2 py-1 text-xs text-white",
-            placementClasses[placement].wrapper,
-          ].join(" ")}
-        >
-          {content}
-          <span
-            aria-hidden="true"
-            className={[
-              "absolute h-0 w-0 border-4",
-              placementClasses[placement].arrow,
-            ].join(" ")}
-          />
-        </span>
-      )}
-    </span>
+    <TooltipRoot open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild {...hoverHandlers}>
+        {single ? (
+          // className lands on the child, so it works the same on both paths.
+          className ? (
+            React.cloneElement(children as React.ReactElement<{ className?: string }>, {
+              className: cn((children as React.ReactElement<{ className?: string }>).props.className, className),
+            })
+          ) : (
+            (children as React.ReactElement)
+          )
+        ) : (
+          <span className={cn("relative inline-flex", className)}>{children}</span>
+        )}
+      </TooltipTrigger>
+      <TooltipContent
+        side={placement}
+        className={cn(
+          "whitespace-nowrap rounded-control bg-text px-2 py-1 text-sm text-surface-page shadow-float",
+          "data-[state=delayed-open]:animate-tip-in data-[state=instant-open]:animate-tip-in data-[state=closed]:animate-tip-out",
+        )}
+        arrowClassName="fill-text"
+      >
+        {content}
+      </TooltipContent>
+    </TooltipRoot>
   );
 }

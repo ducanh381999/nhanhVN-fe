@@ -14,6 +14,9 @@ import { z } from "zod";
 import { useAuth } from "./useAuth";
 import { ApiError } from "@/lib/api/client";
 import type { HttpValidationProblemDetails } from "./types";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { inputClasses } from "@/components/ui/input";
 
 // ---------- zod schema (mirrors server constraints, foundation-api.md LoginRequest) ----------
 
@@ -135,33 +138,17 @@ export function LoginForm() {
   }, [pending, globalError]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm rounded-lg bg-white p-8 shadow-md">
-        <h1 className="mb-6 text-center text-2xl font-semibold text-gray-900">
-          Đăng nhập
-        </h1>
+    <main className="flex min-h-screen items-center justify-center bg-surface-page px-4 py-8">
+      <div className="w-full max-w-sm rounded-card border border-line bg-surface-card p-6 sm:p-8">
+        <h1 className="mb-6 text-2xl font-medium text-text">Đăng nhập</h1>
 
-        {/* Global error region — announced to screen readers (aria-live) */}
-        <div
-          role="alert"
-          aria-live="polite"
-          aria-atomic="true"
-          className="mb-4"
-        >
-          {globalError && (
-            <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {globalError}
-            </p>
-          )}
-        </div>
+        {/* The shared Alert is role="alert", so it is announced when it appears. */}
+        {globalError && <Alert variant="error" className="mb-4">{globalError}</Alert>}
 
         <form onSubmit={handleSubmit} noValidate>
           {/* Username field */}
           <div className="mb-4">
-            <label
-              htmlFor={usernameId}
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
+            <label htmlFor={usernameId} className="mb-1 block text-sm font-medium text-text">
               Tên đăng nhập
             </label>
             <input
@@ -173,40 +160,21 @@ export function LoginForm() {
               required
               maxLength={100}
               disabled={pending}
-              aria-describedby={
-                fieldErrors.username
-                  ? `${usernameId}-error`
-                  : undefined
-              }
+              aria-describedby={fieldErrors.username ? `${usernameId}-error` : undefined}
               aria-invalid={!!fieldErrors.username}
-              className={[
-                "w-full rounded border px-3 py-2 text-sm text-gray-900",
-                "focus:outline-none focus:ring-2 focus:ring-blue-500",
-                fieldErrors.username
-                  ? "border-red-500 focus:ring-red-500"
-                  : "border-gray-300",
-                pending ? "cursor-not-allowed opacity-60" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
+              className={inputClasses("md", "aria-invalid:border-danger")}
             />
             {fieldErrors.username && (
-              <p
-                id={`${usernameId}-error`}
-                role="alert"
-                className="mt-1 text-xs text-red-600"
-              >
+              <p id={`${usernameId}-error`} role="alert" className="mt-1 text-sm text-danger">
                 {fieldErrors.username}
               </p>
             )}
           </div>
 
-          {/* Password field */}
+          {/* Both fields are native inputs with the shared look (inputClasses()): the shared
+              Input has no ref prop (the form reads values through refs) and no password type. */}
           <div className="mb-6">
-            <label
-              htmlFor={passwordId}
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
+            <label htmlFor={passwordId} className="mb-1 block text-sm font-medium text-text">
               Mật khẩu
             </label>
             <input
@@ -218,51 +186,29 @@ export function LoginForm() {
               required
               maxLength={128}
               disabled={pending}
-              aria-describedby={
-                fieldErrors.password
-                  ? `${passwordId}-error`
-                  : undefined
-              }
+              aria-describedby={fieldErrors.password ? `${passwordId}-error` : undefined}
               aria-invalid={!!fieldErrors.password}
-              className={[
-                "w-full rounded border px-3 py-2 text-sm text-gray-900",
-                "focus:outline-none focus:ring-2 focus:ring-blue-500",
-                fieldErrors.password
-                  ? "border-red-500 focus:ring-red-500"
-                  : "border-gray-300",
-                pending ? "cursor-not-allowed opacity-60" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
+              className={inputClasses("md", "aria-invalid:border-danger")}
             />
             {fieldErrors.password && (
-              <p
-                id={`${passwordId}-error`}
-                role="alert"
-                className="mt-1 text-xs text-red-600"
-              >
+              <p id={`${passwordId}-error`} role="alert" className="mt-1 text-sm text-danger">
                 {fieldErrors.password}
               </p>
             )}
           </div>
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            loading={pending}
             disabled={pending}
             aria-busy={pending}
-            className={[
-              "w-full rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white",
-              "hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2",
-              "transition-colors",
-              pending ? "cursor-not-allowed opacity-70" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+            className="w-full"
           >
             {pending ? "Đang đăng nhập..." : "Đăng nhập"}
-          </button>
+          </Button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

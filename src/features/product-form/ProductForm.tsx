@@ -7,13 +7,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { ApiError } from "@/lib/api/client";
 import { useApiClient } from "@/lib/api/use-api-client";
+import { cn } from "@/lib/utils";
 import { BrandQuickAddDialog } from "./BrandQuickAddDialog";
-import { FieldError, MoneyField, SelectField, TextField } from "./fields";
+import { ADD_BUTTON_CLASS, MoneyField, SelectField, TextField } from "./fields";
 import { ParentProductPicker } from "./ParentProductPicker";
 import { createProduct, updateProduct } from "./product-write-api";
 import { ProductImageField } from "./ProductImageField";
@@ -78,13 +81,20 @@ function serverErrors(err: unknown): { fields: ProductFormErrors; general: strin
   return { fields, general: GENERIC_ERROR };
 }
 
-const cardClass = "rounded border border-gray-200 bg-white p-4";
+const cardClass = "rounded-card border border-line bg-surface-card p-4 sm:p-5";
 const twoColumns = "grid gap-4 sm:grid-cols-2";
-const tabClass = "border-b-2 px-3 py-2 text-sm";
-const activeTabClass = `${tabClass} border-primary-600 font-medium text-gray-900`;
-const disabledTabClass = `${tabClass} cursor-not-allowed border-transparent text-gray-400`;
-const addButtonClass =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-gray-300 bg-white text-lg text-green-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500";
+/** Section heading of the type scale: 16 / 500 (design-direction section 3.4). */
+const groupTitleClass = "text-lg font-medium text-text";
+// Tabs: accent underline on the active one, muted text on the others; the ring is inset so the
+// tab strip's own border does not clip it. The disabled tabs keep their native `disabled`.
+const tabClass =
+  "-mb-px rounded-t-control border-b-2 px-3 py-2 text-base transition-colors duration-(--dur-hover) ease-ui " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+const activeTabClass = cn(tabClass, "border-accent font-medium text-text");
+const disabledTabClass = cn(tabClass, "cursor-not-allowed border-transparent text-text-3");
+/** Row of a picker and its "+" button; the button sits level with the 36 high field. */
+const pickerRowClass = "flex items-start gap-2";
+const addButtonOffset = cn("mt-6", ADD_BUTTON_CLASS);
 
 function DisabledTab({ children }: { children: React.ReactNode }) {
   return (
@@ -111,11 +121,7 @@ export function ProductForm({ initialData }: ProductFormProps) {
       title={isEdit ? "Sửa sản phẩm" : "Thêm sản phẩm"}
       breadcrumbs={[{ label: "Sản phẩm", href: LIST_PATH }, { label: isEdit ? "Sửa" : "Thêm mới" }]}
     >
-      {success && (
-        <p role="status" className="rounded border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-green-700">
-          {success}
-        </p>
-      )}
+      {success && <Alert variant="success">{success}</Alert>}
       <ProductFormBody
         key={instance}
         initialData={initialData}
@@ -275,7 +281,7 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
   return (
     <>
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
-        <div role="tablist" aria-label="Phần thông tin sản phẩm" className="flex gap-2 border-b border-gray-200">
+        <div role="tablist" aria-label="Phần thông tin sản phẩm" className="flex flex-wrap gap-2 border-b border-line">
           <button type="button" role="tab" aria-selected="true" className={activeTabClass}>
             Thông tin cơ bản
           </button>
@@ -284,12 +290,16 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
         </div>
 
         {submitError && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded border border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700">
-            <span>{submitError}</span>
-            <Button type="submit" variant="secondary" size="sm" disabled={submitting || uploading}>
-              Thử lại
-            </Button>
-          </div>
+          <Alert
+            variant="error"
+            action={
+              <Button type="submit" variant="secondary" size="sm" disabled={submitting || uploading}>
+                Thử lại
+              </Button>
+            }
+          >
+            {submitError}
+          </Alert>
         )}
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -320,7 +330,7 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                 error={errors.parentId}
               />
               {textField("unit", "Đơn vị tính")}
-              <div className="flex items-start gap-1">
+              <div className={pickerRowClass}>
                 <div className="min-w-0 flex-1">
                   <ReferencePicker
                     kind="category"
@@ -335,9 +345,9 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                   target="_blank"
                   rel="noopener"
                   aria-label="Thêm danh mục (mở tab mới)"
-                  className={`${addButtonClass} mt-6`}
+                  className={buttonClasses("secondary", "md", addButtonOffset)}
                 >
-                  +
+                  <Plus aria-hidden="true" strokeWidth={1.5} className="size-4" />
                 </Link>
               </div>
               <TextField
@@ -348,7 +358,7 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                 disabled
                 placeholder={NOT_SUPPORTED}
               />
-              <div className="flex items-start gap-1">
+              <div className={pickerRowClass}>
                 <div className="min-w-0 flex-1">
                   <ReferencePicker
                     kind="brand"
@@ -358,15 +368,16 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                     error={errors.brandId}
                   />
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   aria-label="Thêm thương hiệu"
                   aria-haspopup="dialog"
                   onClick={() => setBrandDialog(true)}
-                  className={`${addButtonClass} mt-6`}
+                  className={addButtonOffset}
                 >
-                  +
-                </button>
+                  <Plus aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                </Button>
               </div>
               <TagInput
                 tags={values.tags}
@@ -397,12 +408,12 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
           <section aria-label="Giá sản phẩm" className={cardClass}>
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div role="group" aria-label="Giá nhập" className="space-y-4">
-                <h3 className="text-sm font-semibold text-gray-900">Giá nhập</h3>
+                <h3 className={groupTitleClass}>Giá nhập</h3>
                 {moneyField("purchasePrice", "Giá nhập")}
                 {vatFields("purchase", "giá nhập")}
               </div>
               <div role="group" aria-label="Giá bán" className="space-y-4">
-                <h3 className="text-sm font-semibold text-gray-900">Giá bán</h3>
+                <h3 className={groupTitleClass}>Giá bán</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {moneyField("sellPrice", "Giá bán lẻ")}
                   {moneyField("wholesalePrice", "Giá bán sỉ")}
@@ -414,7 +425,7 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
         </div>
 
         <section aria-labelledby="product-image-heading" className={cardClass}>
-          <h3 id="product-image-heading" className="mb-3 text-sm font-semibold text-gray-900">
+          <h3 id="product-image-heading" className={cn("mb-3", groupTitleClass)}>
             Ảnh sản phẩm
           </h3>
           <ProductImageField
@@ -430,7 +441,7 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
         </section>
 
         <section aria-label="Tồn kho và nhà cung cấp" className={cardClass}>
-          <div role="tablist" aria-label="Tùy chọn thêm" className="mb-4 flex flex-wrap gap-2 border-b border-gray-200">
+          <div role="tablist" aria-label="Tùy chọn thêm" className="mb-4 flex flex-wrap gap-2 border-b border-line">
             <button type="button" role="tab" aria-selected="true" className={activeTabClass}>
               {mode === "create" ? "Tồn đầu" : "Nhà cung cấp"}
             </button>
@@ -459,7 +470,7 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                 />
               </div>
             )}
-            <div className="flex items-start gap-1">
+            <div className={pickerRowClass}>
               <div className="min-w-0 flex-1">
                 <ReferencePicker
                   kind="supplier"
@@ -474,16 +485,16 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                 target="_blank"
                 rel="noopener"
                 aria-label="Thêm nhà cung cấp (mở tab mới)"
-                className={`${addButtonClass} mt-6`}
+                className={buttonClasses("secondary", "md", addButtonOffset)}
               >
-                +
+                <Plus aria-hidden="true" strokeWidth={1.5} className="size-4" />
               </Link>
             </div>
           </div>
         </section>
 
         {mode === "create" && (
-          <fieldset className="flex flex-wrap items-center gap-4 text-sm text-gray-800">
+          <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-2 text-base text-text">
             <legend className="sr-only">Sau khi lưu</legend>
             {(
               [
@@ -491,13 +502,14 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
                 ["list", "Danh sách sản phẩm"],
               ] as const
             ).map(([value, label]) => (
-              <label key={value} className="inline-flex items-center gap-2">
+              <label key={value} className="inline-flex min-h-row cursor-pointer items-center gap-2">
                 <input
                   type="radio"
                   name="after-save"
                   value={value}
                   checked={afterSave === value}
                   onChange={() => setAfterSave(value)}
+                  className="size-4 accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 />
                 {label}
               </label>
@@ -505,16 +517,11 @@ function ProductFormBody({ initialData, focusName, onSubmitStart, onCreatedStay 
           </fieldset>
         )}
 
-        <FieldError
-          message={Object.keys(errors).length > 0 ? "Vui lòng kiểm tra các trường được đánh dấu." : null}
-        />
+        {Object.keys(errors).length > 0 && (
+          <Alert variant="error">Vui lòng kiểm tra các trường được đánh dấu.</Alert>
+        )}
         <div>
-          <Button
-            type="submit"
-            loading={submitting}
-            disabled={submitting || uploading}
-            className="bg-green-700 hover:bg-green-800 focus-visible:ring-green-600 disabled:bg-green-300"
-          >
+          <Button type="submit" loading={submitting} disabled={submitting || uploading}>
             Lưu
           </Button>
         </div>

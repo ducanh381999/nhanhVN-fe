@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface PaginationProps {
   page: number;
@@ -23,9 +24,7 @@ export function Pagination({
   return (
     <nav
       aria-label="Phân trang"
-      className={["flex items-center gap-3 text-sm text-gray-700", className]
-        .filter(Boolean)
-        .join(" ")}
+      className={cn("flex items-center gap-3 text-base text-text-2", className)}
     >
       <Button
         variant="secondary"
@@ -41,7 +40,7 @@ export function Pagination({
         Trang {page} / {totalPages}
       </span>
 
-      <span className="text-gray-400">{totalCount} kết quả</span>
+      <span className="text-text-3">{totalCount} kết quả</span>
 
       <Button
         variant="secondary"

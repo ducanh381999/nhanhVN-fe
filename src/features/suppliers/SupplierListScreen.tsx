@@ -7,7 +7,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useApiClient } from "@/lib/api/use-api-client";
 import type { ApiError } from "@/lib/api/client";
@@ -121,10 +122,8 @@ export function SupplierListScreen() {
           <Button variant="secondary" loading={exporting} onClick={() => void handleExport()}>
             Xuất dữ liệu
           </Button>
-          <Link
-            href="/products/suppliers/new"
-            className="inline-flex h-9 items-center rounded bg-green-700 px-4 text-sm font-medium text-white hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
-          >
+          {/* A link with the Button look; it was green and takes the accent (OQ-287-6). */}
+          <Link href="/products/suppliers/new" className={buttonClasses("primary")}>
             Thêm mới
           </Link>
         </>
@@ -137,14 +136,14 @@ export function SupplierListScreen() {
           setPage(1);
         }}
       />
-      {exportMessage && (
-        <p
-          role={exportMessage.kind === "error" ? "alert" : "status"}
-          className={exportMessage.kind === "error" ? "text-sm text-danger-600" : "text-sm text-gray-700"}
-        >
-          {exportMessage.text}
-        </p>
-      )}
+      {exportMessage &&
+        (exportMessage.kind === "error" ? (
+          <Alert variant="error">{exportMessage.text}</Alert>
+        ) : (
+          <p role="status" className="text-sm text-text-2">
+            {exportMessage.text}
+          </p>
+        ))}
       <RangePagination
         page={page}
         pageSize={PAGE_SIZE}

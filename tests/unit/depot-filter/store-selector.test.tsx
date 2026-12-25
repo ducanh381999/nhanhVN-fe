@@ -151,15 +151,16 @@ describe("DepotFilter §H (AC-SCR001-3)", () => {
 
     // Error hint shown via Tooltip on hover
     const select = screen.getByLabelText(/Chọn cửa hàng/i);
-    // The Tooltip wrapper is the parent's parent of the select
-    const tooltipWrapper = select.closest('[class*="relative"]');
-    expect(tooltipWrapper).not.toBeNull();
-    fireEvent.mouseEnter(tooltipWrapper!);
+    // F-161: the select itself is the tooltip trigger (no wrapper span), so hover it directly.
+    fireEvent.mouseEnter(select);
     await waitFor(() => {
       expect(screen.getByRole("tooltip")).toHaveTextContent(
         /Không tải được danh sách cửa hàng/,
       );
     });
+    // The focused control carries aria-describedby that points at the tooltip.
+    expect(select.getAttribute("aria-describedby")).toBeTruthy();
+    expect(select.getAttribute("data-slot")).toBe("tooltip-trigger");
   });
 
   // Disabled while loading

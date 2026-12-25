@@ -3,6 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { buttonClasses } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   NAV_ITEMS,
   isItemActive,
@@ -18,29 +21,20 @@ export interface SidebarProps {
 }
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function Chevron({ direction = "down" }: { direction?: "down" | "right" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 12 12"
-      className="h-3 w-3 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={direction === "down" ? "M3 4.5 6 7.5 9 4.5" : "M4.5 3 7.5 6 4.5 9"} />
-    </svg>
-  );
-}
+const ICON = "size-4 shrink-0 text-text-3";
 
+/**
+ * Dropdown panel at elevation 2 (hairline + --shadow-float). From 640 px it hangs under its
+ * trigger; below that it spans the bar width (the trigger item is not positioned) so it can
+ * never run past the viewport edge (F-2). Its layer is local to the bar, which itself sits
+ * below the row-menu layer and the modal layer.
+ */
 const PANEL =
-  "z-50 min-w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg";
+  "z-(--layer-dropdown) rounded-control border border-line bg-surface-card p-1 shadow-float";
 const ROW =
-  "flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900";
+  "flex h-row-compact w-full items-center justify-between gap-3 rounded-sm px-3 text-left text-base text-text-2 transition-colors duration-(--dur-hover) ease-ui hover:bg-surface-raised hover:text-text";
 
 /** One dropdown row; rows with children open a flyout on hover/focus. */
 function ChildRow({
@@ -58,7 +52,7 @@ function ChildRow({
         <Link
           href={child.href}
           onClick={onNavigate}
-          className={[ROW, FOCUS_RING].join(" ")}
+          className={cn(ROW, FOCUS_RING)}
         >
           {child.label}
         </Link>
@@ -72,17 +66,20 @@ function ChildRow({
         href={child.href}
         aria-haspopup="true"
         onClick={onNavigate}
-        className={[ROW, FOCUS_RING].join(" ")}
+        className={cn(ROW, FOCUS_RING)}
       >
         {child.label}
-        <Chevron direction="right" />
+        <ChevronRight aria-hidden="true" strokeWidth={1.5} className={ICON} />
       </Link>
+      {/* Below 640 px the flyout opens in the flow (indented); from 640 px beside its row. */}
       <ul
         role="list"
-        className={[
-          PANEL,
-          "absolute left-full top-0 ml-1 hidden group-focus-within/sub:block group-hover/sub:block",
-        ].join(" ")}
+        className={cn(
+          "hidden flex-col gap-0.5 pl-3 group-focus-within/sub:flex group-hover/sub:flex",
+          "sm:absolute sm:left-full sm:top-0 sm:ml-1 sm:min-w-56 sm:pl-1",
+          "sm:rounded-control sm:border sm:border-line sm:bg-surface-card sm:shadow-float",
+          "sm:z-(--layer-dropdown)",
+        )}
       >
         {child.children!.map((grand) => (
           <ChildRow key={grand.href} child={grand} onNavigate={onNavigate} />
@@ -94,6 +91,8 @@ function ChildRow({
 
 /**
  * Main horizontal navigation, rendered below the TopBar (brand, store selector, user).
+ * Quiet chrome: the active item is a raised surface with a hairline (design-direction
+ * section 4), the open dropdown sits at elevation 2.
  * Items with children open a dropdown on hover, click or keyboard focus.
  * (Component keeps its historical name; it is no longer a vertical sidebar.)
  */
@@ -123,25 +122,23 @@ export function Sidebar({ items = NAV_ITEMS, className = "" }: SidebarProps) {
 
   return (
     <div
-      className={[
-        "relative z-40 shrink-0 border-b border-gray-200 bg-white",
+      className={cn(
+        "relative z-(--layer-nav) shrink-0 border-b border-line bg-surface-chrome",
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
-      <nav ref={navRef} aria-label="Điều hướng chính" className="px-2">
-        <ul role="list" className="flex flex-wrap items-center gap-1 py-1.5">
+      <nav ref={navRef} aria-label="Điều hướng chính" className="px-2 sm:px-4">
+        <ul role="list" className="flex flex-wrap items-center gap-1 py-1">
           {items.map((item) => {
             const active = item.active ?? isItemActive(pathname, item);
             const open = openLabel === item.label;
-            const triggerClass = [
-              "flex items-center gap-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+            const triggerClass = cn(
+              "inline-flex h-row-compact items-center gap-1 whitespace-nowrap rounded-control border px-3 text-base transition-colors duration-(--dur-hover) ease-ui",
               FOCUS_RING,
               active || open
-                ? "bg-primary-50 text-primary-700"
-                : "text-gray-700 hover:bg-gray-100 hover:text-gray-900",
-            ].join(" ");
+                ? "border-line bg-surface-raised text-text"
+                : "border-transparent text-text-2 hover:bg-surface-raised hover:text-text",
+            );
 
             if (!item.children?.length) {
               return (
@@ -161,7 +158,7 @@ export function Sidebar({ items = NAV_ITEMS, className = "" }: SidebarProps) {
             return (
               <li
                 key={item.label}
-                className="relative shrink-0"
+                className="shrink-0 sm:relative"
                 onMouseEnter={() => setOpenLabel(item.label)}
                 onMouseLeave={() => setOpenLabel(null)}
               >
@@ -174,12 +171,18 @@ export function Sidebar({ items = NAV_ITEMS, className = "" }: SidebarProps) {
                   className={triggerClass}
                 >
                   {item.label}
-                  <Chevron />
+                  <ChevronDown aria-hidden="true" strokeWidth={1.5} className={ICON} />
                 </button>
 
                 {open && (
-                  <div className={[PANEL, "absolute left-0 top-full"].join(" ")}>
-                    <ul role="list">
+                  <div
+                    className={cn(
+                      PANEL,
+                      "absolute inset-x-2 top-full max-h-96 overflow-y-auto",
+                      "sm:inset-x-auto sm:left-0 sm:max-h-none sm:min-w-56 sm:overflow-visible",
+                    )}
+                  >
+                    <ul role="list" className="flex flex-col gap-0.5">
                       {item.children.map((child) => (
                         <ChildRow
                           key={child.href}
@@ -189,16 +192,14 @@ export function Sidebar({ items = NAV_ITEMS, className = "" }: SidebarProps) {
                       ))}
                     </ul>
                     {item.action && (
-                      <div className="px-3 pb-2 pt-1">
+                      <div className="px-1 pb-1 pt-2">
                         <Link
                           href={item.action.href}
                           onClick={close}
-                          className={[
-                            "block rounded-md bg-green-600 px-4 py-2 text-center text-sm font-medium text-white hover:bg-green-700",
-                            FOCUS_RING,
-                          ].join(" ")}
+                          className={buttonClasses("primary", "sm", "w-full")}
                         >
-                          + {item.action.label}
+                          <Plus aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                          {item.action.label}
                         </Link>
                       </div>
                     )}

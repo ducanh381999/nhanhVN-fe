@@ -1,15 +1,25 @@
 "use client";
 
 /** Labelled inputs of SCR-026 with their field error. */
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { formatMoney } from "./validation";
 
+/** Label above a field: 13 / 500, secondary text. The shared Combobox label reads the same. */
+export const FIELD_LABEL = "mb-1 block text-sm font-medium text-text-2";
+
+/**
+ * Square "+" button beside a picker or the label field: the shared secondary Button (or
+ * `buttonClasses` on a link), 36 wide to match the 36 high fields. The caller adds `mt-6` where
+ * the field has a label above it (label line 20 plus 4 below it).
+ */
+export const ADD_BUTTON_CLASS = "w-row shrink-0 px-0";
+
 export function FieldError({ id, message }: { id?: string; message?: string | null }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-0.5 text-xs text-danger-600">
+    <p id={id} role="alert" className="mt-1 text-xs text-danger">
       {message}
     </p>
   );
@@ -32,10 +42,10 @@ export interface TextFieldProps {
 export function TextField({ id, label, value, onChange, required, error, ...rest }: TextFieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
+      <label htmlFor={id} className={FIELD_LABEL}>
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-1 text-danger-600">
+          <span aria-hidden="true" className="ml-1 text-danger">
             *
           </span>
         )}
@@ -47,6 +57,8 @@ export function TextField({ id, label, value, onChange, required, error, ...rest
         aria-required={required ? "true" : undefined}
         aria-invalid={error ? "true" : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
+        // The shared Input paints the focus border; an invalid field keeps its danger border over it.
+        className="aria-invalid:border-danger"
         onChange={(e) => onChange(e.target.value)}
         {...rest}
       />
@@ -93,22 +105,30 @@ export function SelectField({
   disabled,
   error,
 }: SelectFieldProps) {
+  const uid = useId();
+  const id = `${uid}-select`;
+  const errorId = `${id}-error`;
   return (
     <div>
       {!hideLabel && (
-        <span aria-hidden="true" className="mb-1 block text-sm font-medium text-gray-700">
+        <span aria-hidden="true" className={FIELD_LABEL}>
           {label}
-          {required && <span className="ml-1 text-danger-600">*</span>}
+          {required && <span className="ml-1 text-danger">*</span>}
         </span>
       )}
       <Select
+        id={id}
         aria-label={ariaLabel ?? label}
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={error ? errorId : undefined}
+        // Same invalid look as TextField: the danger border (PD-18), extended to selects by the PO.
+        className="aria-invalid:border-danger"
         options={options}
         value={value}
         disabled={disabled}
         onChange={(v) => onChange(v as string)}
       />
-      <FieldError message={error} />
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }

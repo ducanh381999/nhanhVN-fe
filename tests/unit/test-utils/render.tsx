@@ -8,6 +8,7 @@ import { render, cleanup, type RenderOptions, type RenderResult } from "@testing
 import { afterEach } from "vitest";
 import { AuthContext, type AuthContextValue } from "@/features/auth/AuthProvider";
 import { DepotFilterProvider } from "@/features/depot-filter/DepotFilterProvider";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 // Auto-cleanup after each test (global afterEach for all files using this module)
 afterEach(cleanup);
@@ -35,7 +36,9 @@ function MockAuthProvider({ children }: { children: React.ReactNode }) {
 function AllProviders({ children }: { children: React.ReactNode }) {
   return (
     <MockAuthProvider>
-      <DepotFilterProvider>{children}</DepotFilterProvider>
+      <DepotFilterProvider>
+        <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+      </DepotFilterProvider>
     </MockAuthProvider>
   );
 }

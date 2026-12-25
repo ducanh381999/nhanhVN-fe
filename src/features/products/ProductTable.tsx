@@ -2,10 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
+import { SearchX } from "lucide-react";
 import { ProductImage } from "@/features/product-detail/ProductImage";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Td, Th, Tr } from "@/components/ui/table";
 import { formatVnd, toNumber } from "@/lib/format/number";
 import type { ProductListItem } from "./types";
 import type { ApiError } from "@/lib/api/client";
@@ -17,6 +21,13 @@ function formatPrice(value: number | string): string {
   return typeof value === "string" && /^\d+$/.test(value) ? exactVnd.format(BigInt(value)) : formatVnd(value);
 }
 
+/** Seven columns: Mã, Tên, Thương hiệu, Tồn, Giá vốn, Giá bán, Trạng thái (VL-01). */
+const COLUMNS = 7;
+/** One row height for data and skeleton rows: a 40 px thumbnail plus 8 px above and below. */
+const ROW = "h-14";
+const CELL = "py-2";
+const TABLE = "w-full text-sm text-text";
+
 export interface ProductTableProps {
   status: "loading" | "success" | "error";
   items: ProductListItem[];
@@ -24,6 +35,29 @@ export interface ProductTableProps {
   onRetry: () => void;
   /** Opens the detail over the list; without it the name link goes to the detail page. */
   onOpenDetail?: (productId: string) => void;
+}
+
+/**
+ * The table scrolls sideways inside its own container when the screen is narrow. The container is
+ * a named, focusable region so a keyboard user can scroll it (axe scrollable-region-focusable,
+ * F-193). The shared Table cannot give its container a role or a tab stop yet (change P-1 is held
+ * for PO approval), so the classes of its container are repeated here.
+ *
+ * `relative` is needed: the `sr-only` spans inside the cells ("Hết hàng: ") are absolutely
+ * positioned, and an overflow container clips only the descendants whose containing block it is.
+ * Without it they sit outside the clip and widen the page (77 px at 360, T-261 host run).
+ */
+function ScrollRegion({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div
+      role="region"
+      tabIndex={0}
+      aria-label={label}
+      className="relative overflow-x-auto rounded-card border border-line bg-surface-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </div>
+  );
 }
 
 export function ProductTable({
@@ -35,56 +69,60 @@ export function ProductTable({
 }: ProductTableProps) {
   if (status === "loading") {
     return (
-      <div className="overflow-x-auto">
-        <table aria-busy="true" className="w-full text-sm">
+      <ScrollRegion label="Danh sách sản phẩm (đang tải)">
+        <table aria-busy="true" className={TABLE}>
           <caption className="sr-only">Danh sách sản phẩm (đang tải)</caption>
           <thead>
             <TableHead />
           </thead>
           <tbody>
             {Array.from({ length: 5 }, (_, i) => (
-              <tr key={i} className="border-b border-gray-100">
-                {Array.from({ length: 7 }, (__, j) => (
-                  <td key={j} className="px-3 py-2.5">
-                    <div className="h-4 rounded bg-gray-200 animate-pulse" />
-                  </td>
+              <Tr key={i} className={ROW}>
+                {Array.from({ length: COLUMNS }, (__, j) => (
+                  <Td key={j} className={CELL}>
+                    <Skeleton className="h-4 w-full" />
+                  </Td>
                 ))}
-              </tr>
+              </Tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     );
   }
 
   if (status === "error") {
     return (
-      <div className="rounded border border-gray-200 p-6 text-sm text-gray-700">
+      <Alert
+        variant="error"
+        action={
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Thử lại
+          </Button>
+        }
+      >
         <p>Không tải được danh sách sản phẩm.</p>
         {error?.problem?.traceId && (
-          <p className="mt-1 text-xs text-gray-400">
-            Trace: {error.problem.traceId}
-          </p>
+          <p className="mt-1 font-mono text-xs text-text-2">Trace: {error.problem.traceId}</p>
         )}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mt-3"
-          onClick={onRetry}
-        >
-          Thử lại
-        </Button>
-      </div>
+      </Alert>
     );
   }
 
   if (items.length === 0) {
-    return <EmptyState title="Không tìm thấy sản phẩm" />;
+    return (
+      <div className="rounded-card border border-line bg-surface-card">
+        <EmptyState
+          icon={<SearchX strokeWidth={1.5} className="size-5" />}
+          title="Không tìm thấy sản phẩm"
+        />
+      </div>
+    );
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+    <ScrollRegion label="Danh sách sản phẩm">
+      <table className={TABLE}>
         <caption className="sr-only">Danh sách sản phẩm</caption>
         <thead>
           <TableHead />
@@ -95,34 +133,26 @@ export function ProductTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }
 
 function TableHead() {
   return (
-    <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
-      <th scope="col" className="px-3 py-2 text-left">
-        Mã
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Tên
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Thương hiệu
-      </th>
-      <th scope="col" className="px-3 py-2 text-right">
+    <tr className="h-row border-b border-line">
+      <Th className="whitespace-nowrap">Mã</Th>
+      <Th className="whitespace-nowrap">Tên</Th>
+      <Th className="whitespace-nowrap">Thương hiệu</Th>
+      <Th numeric className="whitespace-nowrap">
         Tồn
-      </th>
-      <th scope="col" className="px-3 py-2 text-right">
+      </Th>
+      <Th numeric className="whitespace-nowrap">
         Giá vốn
-      </th>
-      <th scope="col" className="px-3 py-2 text-right">
+      </Th>
+      <Th numeric className="whitespace-nowrap">
         Giá bán
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Trạng thái
-      </th>
+      </Th>
+      <Th className="whitespace-nowrap">Trạng thái</Th>
     </tr>
   );
 }
@@ -140,64 +170,66 @@ function ProductRow({ item, onOpenDetail }: { item: ProductListItem } & Pick<Pro
   }
 
   return (
-    <tr className="border-b border-gray-100 hover:bg-gray-50">
+    <Tr className={ROW}>
       {/* Mã */}
-      <td className="px-3 py-2.5 font-mono text-xs text-gray-700">
+      <Td code className={`${CELL} text-text-2`}>
         {item.code}
-      </td>
+      </Td>
       {/* Tên + barcode */}
-      <td className="px-3 py-2.5">
-        <div className="flex items-center gap-2">
+      <Td className={`${CELL} min-w-60`}>
+        <div className="flex items-center gap-3">
           <ProductImage
             fileId={item.imageFileId}
             imageUrl={item.imageUrl}
             alt=""
-            className="h-10 w-10 shrink-0 rounded object-cover"
+            className="size-10 shrink-0 rounded-control object-cover"
             placeholder={() => (
-              <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-gray-100" />
+              <span aria-hidden="true" className="size-10 shrink-0 rounded-control bg-surface-raised" />
             )}
           />
           <div className="min-w-0">
-            <Link href={`/products/${item.id}`} onClick={openDetail} className="font-medium text-primary-600 hover:underline">
+            <Link
+              href={`/products/${item.id}`}
+              onClick={openDetail}
+              className="wrap-anywhere rounded-sm font-medium text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               {item.name}
             </Link>
             {item.barcode != null && (
-              <span className="block text-xs text-gray-400">{item.barcode}</span>
+              <span className="block wrap-anywhere font-mono text-xs tabular-nums text-text-3">{item.barcode}</span>
             )}
           </div>
         </div>
-      </td>
+      </Td>
       {/* Thương hiệu */}
-      <td className="px-3 py-2.5 text-gray-600">
-        {item.brandName ?? "—"}
-      </td>
+      <Td className={`${CELL} text-text-2`}>{item.brandName ?? "—"}</Td>
       {/* Tồn */}
-      <td className="px-3 py-2.5 text-right">
+      <Td numeric className={CELL}>
         {isOutOfStock ? (
           <Badge variant="error">
             <span className="sr-only">Hết hàng: </span>
             {qty}
           </Badge>
         ) : (
-          <span className="text-gray-700">{qty}</span>
+          qty
         )}
-      </td>
+      </Td>
       {/* Giá vốn */}
-      <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">
+      <Td numeric className={CELL}>
         {formatPrice(item.costPrice)}
-      </td>
+      </Td>
       {/* Giá bán */}
-      <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">
+      <Td numeric className={CELL}>
         {formatPrice(item.sellPrice)}
-      </td>
+      </Td>
       {/* Trạng thái */}
-      <td className="px-3 py-2.5">
+      <Td className={CELL}>
         {item.isActive ? (
           <Badge variant="success">Đang bán</Badge>
         ) : (
           <Badge variant="default">Ngừng bán</Badge>
         )}
-      </td>
-    </tr>
+      </Td>
+    </Tr>
   );
 }

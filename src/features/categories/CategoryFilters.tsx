@@ -11,6 +11,8 @@ export interface CategoryFilterValues {
 
 export const EMPTY_CATEGORY_FILTERS: CategoryFilterValues = { name: "", code: "" };
 
+const LABEL = "mb-1 block text-sm font-medium text-text-2";
+
 export function CategoryFilters({ onApply }: { onApply: (values: CategoryFilterValues) => void }) {
   const [v, setV] = useState<CategoryFilterValues>(EMPTY_CATEGORY_FILTERS);
 
@@ -25,13 +27,13 @@ export function CategoryFilters({ onApply }: { onApply: (values: CategoryFilterV
       }}
     >
       <div className="min-w-48 flex-1">
-        <label htmlFor="cf-name" className="mb-1 block text-xs font-medium text-gray-700">
+        <label htmlFor="cf-name" className={LABEL}>
           Tên
         </label>
         <Input id="cf-name" value={v.name} maxLength={100} onChange={(e) => setV({ ...v, name: e.target.value })} />
       </div>
       <div className="min-w-48 flex-1">
-        <label htmlFor="cf-code" className="mb-1 block text-xs font-medium text-gray-700">
+        <label htmlFor="cf-code" className={LABEL}>
           Mã
         </label>
         <Input id="cf-code" value={v.code} maxLength={100} onChange={(e) => setV({ ...v, code: e.target.value })} />

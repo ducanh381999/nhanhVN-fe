@@ -4,15 +4,25 @@
  * CustomerListScreen — SCR-017.
  * EP-019 (list), EP-023 (groups), EP-024 (delete via panel).
  * AC-017-1..7, AC-017-20..22.
+ *
+ * Restyle (T-265, REQ-007 v3): tokens and the shared Table, Alert, EmptyState, Select, Input and
+ * Button only. The tabs, the filter bar, the nine columns, the 20 rows per page, the pager and
+ * every word are the ones the code already had (design-direction section 8.1 lists no text change
+ * for this screen).
  */
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus, SearchX } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
+import { SkeletonTableRows } from "@/components/ui/skeleton";
+import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { listCustomers, listCustomerGroups } from "./customers-api";
 import { CustomerDetailPanel } from "./CustomerDetailPanel";
@@ -44,6 +54,18 @@ const SEGMENT_TABS = [
   { key: "vip", label: "Khách VIP", type: "", disabled: true },
   { key: "other", label: "Khác", type: "", disabled: true },
 ];
+
+// Tabs: accent underline on the active one, muted text on the others. The underline overlaps the
+// strip's own border (-mb-px) and the ring is inset so neither is clipped. Same as the product tabs.
+const TAB_BASE =
+  "-mb-px whitespace-nowrap rounded-t-control border-b-2 px-4 py-2 text-base transition-colors duration-(--dur-hover) ease-ui " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+const TAB_ACTIVE = "border-accent font-medium text-text";
+const TAB_IDLE = "border-transparent text-text-2 hover:text-text";
+const TAB_DISABLED = "cursor-not-allowed border-transparent text-text-3";
+
+/** The nine columns of the table (and of its loading rows). */
+const COLUMNS = 9;
 
 export function CustomerListScreen() {
   const router = useRouter();
@@ -140,79 +162,80 @@ export function CustomerListScreen() {
       actions={
         <Button
           variant="primary"
+          leftIcon={<Plus aria-hidden="true" strokeWidth={1.5} className="size-4" />}
           onClick={() => router.push("/customers/new")}
         >
-          + Thêm mới
+          Thêm mới
         </Button>
       }
     >
       {/* Segment tabs */}
       <div
-        className="flex border-b border-gray-200"
+        className="flex flex-wrap border-b border-line"
         role="tablist"
         aria-label="Phân đoạn khách hàng"
       >
         {SEGMENT_TABS.map((tab) => (
           <button
             key={tab.key}
+            type="button"
             role="tab"
             aria-selected={activeTab === tab.key}
             disabled={tab.disabled}
             onClick={() => handleTabChange(tab.key)}
-            className={[
-              "px-4 py-2 text-sm font-medium border-b-2 transition-colors",
-              activeTab === tab.key
-                ? "border-primary-600 text-primary-600"
-                : "border-transparent text-gray-600 hover:text-gray-900",
-              tab.disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+            className={cn(
+              TAB_BASE,
+              tab.disabled ? TAB_DISABLED : activeTab === tab.key ? TAB_ACTIVE : TAB_IDLE,
+            )}
           >
             {tab.label}
           </button>
         ))}
       </div>
 
-      {/* Filter bar */}
+      {/* Filter bar. The labels are hidden as before; each one now names its control by `for`. */}
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-1 min-w-48 max-w-sm items-end gap-2">
-          <div className="flex-1">
-            <label htmlFor="customer-search" className="sr-only">
-              Tìm theo tên, mã khách hàng
-            </label>
-            <Input
-              id="customer-search"
-              type="search"
-              placeholder="Tìm tên, mã KH..."
-              value={inputQ}
-              onChange={(e) => setInputQ(e.target.value)}
-              maxLength={100}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleFilter();
-              }}
-            />
-          </div>
+        <div className="relative min-w-48 max-w-sm flex-1">
+          <label htmlFor="customer-search" className="sr-only">
+            Tìm theo tên, mã khách hàng
+          </label>
+          <Input
+            id="customer-search"
+            type="search"
+            placeholder="Tìm tên, mã KH..."
+            value={inputQ}
+            onChange={(e) => setInputQ(e.target.value)}
+            maxLength={100}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleFilter();
+            }}
+          />
         </div>
 
         {/* Type filter — hidden when a type-specific tab is active */}
         {tabType === "" && (
-          <div className="min-w-40">
+          <div className="relative min-w-40 max-w-full">
+            <label htmlFor="customer-type" className="sr-only">
+              Loại khách
+            </label>
             <Select
+              id="customer-type"
               options={CUSTOMER_TYPE_OPTIONS}
               value={type}
               onChange={(v) => handleTypeChange(v as string)}
-              aria-label="Loại khách"
             />
           </div>
         )}
 
-        <div className="min-w-40">
+        <div className="relative min-w-40 max-w-full">
+          <label htmlFor="customer-group" className="sr-only">
+            Nhóm khách hàng
+          </label>
           <Select
+            id="customer-group"
             options={groupOptions}
             value={groupId}
             onChange={(v) => handleGroupChange(v as string)}
-            aria-label="Nhóm khách hàng"
           />
         </div>
 
@@ -239,7 +262,7 @@ export function CustomerListScreen() {
         />
       )}
 
-      {/* Detail panel overlay */}
+      {/* Detail panel (shared modal drawer) */}
       {selectedId && (
         <CustomerDetailPanel
           customerId={selectedId}
@@ -265,6 +288,11 @@ interface CustomerTableProps {
   onSelectCustomer: (id: string) => void;
 }
 
+/**
+ * The shared Table gives the scroll container a name, a tab stop and a ring, so a keyboard user
+ * can scroll a wide table (axe scrollable-region-focusable). The region label is the caption's
+ * wording; the caption stays as the table's own name.
+ */
 function CustomerTable({
   status,
   items,
@@ -274,104 +302,86 @@ function CustomerTable({
 }: CustomerTableProps) {
   if (status === "loading") {
     return (
-      <div className="overflow-x-auto">
-        <table aria-busy="true" className="w-full text-sm">
-          <caption className="sr-only">Danh sách khách hàng (đang tải)</caption>
-          <thead>
-            <CustomerTableHead />
-          </thead>
-          <tbody>
-            {Array.from({ length: 5 }, (_, i) => (
-              <tr key={i} className="border-b border-gray-100">
-                {Array.from({ length: 9 }, (__, j) => (
-                  <td key={j} className="px-3 py-2.5">
-                    <div className="h-4 rounded bg-gray-200 animate-pulse" />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table label="Danh sách khách hàng (đang tải)" aria-busy="true">
+        <caption className="sr-only">Danh sách khách hàng (đang tải)</caption>
+        <THead>
+          <CustomerTableHead />
+        </THead>
+        <TBody>
+          <SkeletonTableRows rows={5} columns={COLUMNS} />
+        </TBody>
+      </Table>
     );
   }
 
   if (status === "error") {
     return (
-      <div className="rounded border border-gray-200 p-6 text-sm text-gray-700">
+      <Alert
+        variant="error"
+        action={
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Thử lại
+          </Button>
+        }
+      >
         <p>Không tải được danh sách khách hàng.</p>
         {error?.problem?.traceId && (
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1 font-mono text-xs text-text-2">
             Trace: {error.problem.traceId}
           </p>
         )}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mt-3"
-          onClick={onRetry}
-        >
-          Thử lại
-        </Button>
-      </div>
+      </Alert>
     );
   }
 
   if (items.length === 0) {
-    return <EmptyState title="Không tìm thấy khách hàng" />;
+    return (
+      <div className="rounded-card border border-line bg-surface-card">
+        <EmptyState
+          icon={<SearchX strokeWidth={1.5} className="size-5" />}
+          title="Không tìm thấy khách hàng"
+        />
+      </div>
+    );
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <caption className="sr-only">Danh sách khách hàng</caption>
-        <thead>
-          <CustomerTableHead />
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <CustomerRow
-              key={item.id}
-              item={item}
-              onSelectCustomer={onSelectCustomer}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table label="Danh sách khách hàng">
+      <caption className="sr-only">Danh sách khách hàng</caption>
+      <THead>
+        <CustomerTableHead />
+      </THead>
+      <TBody>
+        {items.map((item) => (
+          <CustomerRow
+            key={item.id}
+            item={item}
+            onSelectCustomer={onSelectCustomer}
+          />
+        ))}
+      </TBody>
+    </Table>
   );
 }
 
 function CustomerTableHead() {
   return (
-    <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
-      <th scope="col" className="px-3 py-2 text-left">
-        Mã KH
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Khách hàng
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Loại
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Số điện thoại
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Cấp độ
-      </th>
-      <th scope="col" className="px-3 py-2 text-left">
-        Nhóm
-      </th>
-      <th scope="col" className="px-3 py-2 text-right">
+    <tr className="h-row border-b border-line">
+      <Th className="whitespace-nowrap">Mã KH</Th>
+      <Th className="whitespace-nowrap">Khách hàng</Th>
+      <Th className="whitespace-nowrap">Loại</Th>
+      <Th className="whitespace-nowrap">Số điện thoại</Th>
+      <Th className="whitespace-nowrap">Cấp độ</Th>
+      <Th className="whitespace-nowrap">Nhóm</Th>
+      <Th numeric className="whitespace-nowrap">
         Tổng tiền
-      </th>
-      <th scope="col" className="px-3 py-2 text-right">
+      </Th>
+      <Th numeric className="whitespace-nowrap">
         Điểm
-      </th>
-      <th scope="col" className="px-3 py-2 text-right">
+      </Th>
+      <Th numeric className="whitespace-nowrap">
         Lần mua
-      </th>
+      </Th>
     </tr>
   );
 }
@@ -384,49 +394,49 @@ function CustomerRow({
   onSelectCustomer: (id: string) => void;
 }) {
   return (
-    <tr className="border-b border-gray-100 hover:bg-gray-50">
+    <Tr>
       {/* Mã KH */}
-      <td className="px-3 py-2.5 font-mono text-xs text-gray-700">
+      <Td code className="whitespace-nowrap text-text-2">
         {item.code}
-      </td>
+      </Td>
       {/* Khách hàng (name link → detail panel) */}
-      <td className="px-3 py-2.5">
+      <Td className="min-w-48">
         <button
           type="button"
-          className="font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
-          onClick={() => onSelectCustomer(item.id)}
+          className="wrap-anywhere rounded-sm text-left font-medium text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={(e) => {
+            // The panel returns focus here on close; not every browser focuses a clicked button.
+            e.currentTarget.focus();
+            onSelectCustomer(item.id);
+          }}
         >
           {item.name}
         </button>
-      </td>
+      </Td>
       {/* Loại */}
-      <td className="px-3 py-2.5 text-gray-600">
+      <Td className="whitespace-nowrap text-text-2">
         {TYPE_LABELS[item.type] ?? item.type}
-      </td>
+      </Td>
       {/* SĐT */}
-      <td className="px-3 py-2.5 text-gray-600">
+      <Td className="whitespace-nowrap tabular-nums text-text-2">
         {item.phone ?? "—"}
-      </td>
+      </Td>
       {/* Cấp độ */}
-      <td className="px-3 py-2.5 text-gray-600">
-        {item.level ?? "—"}
-      </td>
+      <Td className="text-text-2">{item.level ?? "—"}</Td>
       {/* Nhóm */}
-      <td className="px-3 py-2.5 text-gray-600">
-        {item.groupName ?? "—"}
-      </td>
+      <Td className="text-text-2">{item.groupName ?? "—"}</Td>
       {/* Tổng tiền — order domain, null in MVP (ADR-021) */}
-      <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">
+      <Td numeric className="text-text-2">
         {item.totalAmount != null ? String(item.totalAmount) : "—"}
-      </td>
+      </Td>
       {/* Điểm */}
-      <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">
+      <Td numeric className="text-text-2">
         {item.points != null ? String(item.points) : "—"}
-      </td>
+      </Td>
       {/* Lần mua */}
-      <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">
+      <Td numeric className="text-text-2">
         {item.purchaseCount != null ? String(item.purchaseCount) : "—"}
-      </td>
-    </tr>
+      </Td>
+    </Tr>
   );
 }

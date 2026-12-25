@@ -90,14 +90,15 @@ export function CategoryFileField({ kind, label, fileId, alt, onChange, error }:
 
   return (
     <div>
-      <span id={`${uid}-label`} className="mb-1 block text-sm font-medium text-gray-700">
+      <span id={`${uid}-label`} className="mb-1 block text-sm font-medium text-text-2">
         {label}
       </span>
-      <div className="flex items-center gap-3">
-        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded border border-gray-200 bg-gray-50">
+      <div className="flex flex-wrap items-center gap-3">
+        {/* No border on the box: the preview image and the thumbnail draw their own hairline. */}
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-control bg-surface-raised">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local blob: preview
-            <img src={preview} alt={alt} className="h-16 w-16 rounded object-cover" />
+            <img src={preview} alt={alt} className="h-16 w-16 rounded-sm border border-line object-cover" />
           ) : (
             <CategoryThumbnail fileId={fileId} alt={alt} className="h-16 w-16" />
           )}
@@ -144,7 +145,7 @@ export function CategoryFileField({ kind, label, fileId, alt, onChange, error }:
         )}
       </div>
       {shownError && (
-        <p id={`${uid}-error`} role="alert" className="mt-0.5 text-xs text-danger-600">
+        <p id={`${uid}-error`} role="alert" className="mt-1 wrap-anywhere text-xs text-danger">
           {shownError}
         </p>
       )}

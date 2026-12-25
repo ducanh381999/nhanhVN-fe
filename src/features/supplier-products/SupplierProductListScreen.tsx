@@ -6,8 +6,9 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { RangePagination } from "@/features/suppliers/RangePagination";
 import { SupplierSectionTabs } from "@/features/suppliers/SupplierSectionTabs";
@@ -117,10 +118,8 @@ export function SupplierProductListScreen() {
       actions={
         <>
           <ActionsMenu selectedCount={selected.size} onBulkDelete={() => { setActionError(null); setBulkOpen(true); }} />
-          <Link
-            href="/products/supplier-products/new"
-            className="inline-flex h-9 items-center rounded bg-green-700 px-4 text-sm font-medium text-white hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
-          >
+          {/* A link with the Button look; it was green and takes the accent (OQ-287-6). */}
+          <Link href="/products/supplier-products/new" className={buttonClasses("primary")}>
             Thêm mới
           </Link>
         </>
@@ -183,7 +182,11 @@ function ActionsMenu({ selectedCount, onBulkDelete }: { selectedCount: number; o
     <Menu
       panelClassName="w-56"
       trigger={(props) => (
-        <Button variant="secondary" {...props}>
+        <Button
+          variant="secondary"
+          {...props}
+          rightIcon={<ChevronDown aria-hidden="true" strokeWidth={1.5} className="size-4" />}
+        >
           Thao tác
         </Button>
       )}

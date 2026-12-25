@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { buttonClasses } from "@/components/ui/button";
 
 export interface RangePaginationProps {
   page: number;
@@ -25,25 +27,26 @@ export function RangePagination({
   const atFirst = empty || page <= 1;
   const atLast = empty || page >= lastPage;
 
-  const btn =
-    "h-8 min-w-8 rounded border border-gray-300 bg-white px-2 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50";
+  // Same look as the shared secondary small Button; the icons carry no text, the aria-label names the control.
+  const btn = buttonClasses("secondary", "sm", "min-w-8 px-2");
+  const icon = "size-4";
 
   return (
     <div className="flex items-center justify-end gap-1" role="group" aria-label="Phân trang">
-      <span className="mr-2 text-sm tabular-nums text-gray-700" aria-live="polite">
+      <span className="mr-2 font-mono text-sm tabular-nums text-text-2" aria-live="polite">
         {empty ? "0 / 0" : `${fmt.format(from)} - ${fmt.format(to)} / ${fmt.format(totalCount)}`}
       </span>
       <button type="button" className={btn} aria-label="Trang đầu" disabled={atFirst} onClick={() => onPageChange(1)}>
-        «
+        <ChevronsLeft aria-hidden="true" strokeWidth={1.5} className={icon} />
       </button>
       <button type="button" className={btn} aria-label="Trang trước" disabled={atFirst} onClick={() => onPageChange(page - 1)}>
-        ‹
+        <ChevronLeft aria-hidden="true" strokeWidth={1.5} className={icon} />
       </button>
       <button type="button" className={btn} aria-label="Trang sau" disabled={atLast} onClick={() => onPageChange(page + 1)}>
-        ›
+        <ChevronRight aria-hidden="true" strokeWidth={1.5} className={icon} />
       </button>
       <button type="button" className={btn} aria-label="Trang cuối" disabled={atLast} onClick={() => onPageChange(lastPage)}>
-        »
+        <ChevronsRight aria-hidden="true" strokeWidth={1.5} className={icon} />
       </button>
     </div>
   );

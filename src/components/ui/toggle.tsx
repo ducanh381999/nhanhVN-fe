@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId } from "react";
+import { cn } from "@/lib/utils";
 
 export interface ToggleProps {
   checked: boolean;
@@ -17,8 +18,8 @@ const trackSize: Record<NonNullable<ToggleProps["size"]>, string> = {
 };
 
 const thumbSize: Record<NonNullable<ToggleProps["size"]>, string> = {
-  sm: "h-3 w-3 translate-x-0.5",
-  md: "h-3.5 w-3.5 translate-x-0.5",
+  sm: "size-3 translate-x-0.5",
+  md: "size-3.5 translate-x-0.5",
 };
 
 const thumbCheckedOffset: Record<NonNullable<ToggleProps["size"]>, string> = {
@@ -39,17 +40,13 @@ export function Toggle({
   return (
     <label
       htmlFor={id}
-      className={[
+      className={cn(
         "inline-flex items-center gap-2 select-none",
-        disabled
-          ? "cursor-not-allowed opacity-50"
-          : "cursor-pointer",
+        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
         className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
     >
-      {/* visually hidden native checkbox — keeps keyboard/screen-reader support */}
+      {/* visually hidden native checkbox — keeps keyboard/screen-reader support; `peer` carries its focus to the track */}
       <input
         id={id}
         type="checkbox"
@@ -58,25 +55,26 @@ export function Toggle({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="sr-only"
+        className="peer sr-only"
       />
       <span
         aria-hidden="true"
-        className={[
-          "relative inline-flex shrink-0 items-center rounded-full transition-colors",
+        className={cn(
+          "relative inline-flex shrink-0 items-center rounded-full transition-colors duration-(--dur-hover) ease-ui",
+          "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1",
           trackSize[size],
-          checked ? "bg-primary-600" : "bg-gray-300",
-        ].join(" ")}
+          checked ? "bg-accent" : "bg-line-strong",
+        )}
       >
         <span
-          className={[
-            "inline-block rounded-full bg-white shadow transition-transform",
+          className={cn(
+            "inline-block rounded-full bg-surface-card shadow-sm transition-transform duration-(--dur-hover) ease-ui",
             thumbSize[size],
-            checked ? thumbCheckedOffset[size] : "",
-          ].join(" ")}
+            checked && thumbCheckedOffset[size],
+          )}
         />
       </span>
-      {label && <span className="text-sm text-gray-700">{label}</span>}
+      {label && <span className="text-base text-text-2">{label}</span>}
     </label>
   );
 }
