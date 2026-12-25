@@ -69,7 +69,7 @@ describe("Button and buttonClasses", () => {
 describe("Table family", () => {
   function Sample({ selected = false, compact = false }: { selected?: boolean; compact?: boolean }) {
     return (
-      <Table aria-label="Danh sách mẫu" compact={compact}>
+      <Table label="Danh sách mẫu" aria-label="Danh sách mẫu" compact={compact}>
         <THead>
           <Tr>
             <Th>Mã</Th>
@@ -112,6 +112,28 @@ describe("Table family", () => {
   it("marks the table compact for 32px rows", () => {
     render(<Sample compact />);
     expect(screen.getByRole("table")).toHaveAttribute("data-compact", "true");
+  });
+
+  it("wraps the table in a named, focusable scroll region (T-289 R-4, P-1)", () => {
+    render(<Sample />);
+    const region = screen.getByRole("region", { name: "Danh sách mẫu" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toHaveClass("relative", "overflow-x-auto", "focus-visible:ring-2", "focus-visible:ring-ring");
+    expect(region).toContainElement(screen.getByRole("table", { name: "Danh sách mẫu" }));
+  });
+
+  it("gives the region the label and leaves every other prop on the table", () => {
+    render(
+      <Table label="Vùng cuộn" aria-label="Bảng" data-testid="bang">
+        <TBody>
+          <Tr>
+            <Td>1</Td>
+          </Tr>
+        </TBody>
+      </Table>,
+    );
+    expect(screen.getByRole("region", { name: "Vùng cuộn" })).not.toHaveAttribute("data-testid");
+    expect(screen.getByRole("table", { name: "Bảng" })).toHaveAttribute("data-testid", "bang");
   });
 });
 

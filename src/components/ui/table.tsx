@@ -9,17 +9,28 @@ import { cn } from "@/lib/utils";
  */
 
 export interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
+  /**
+   * Name of the scroll container: the wording of the table's caption. The container is a focusable
+   * region, so a keyboard user can scroll a wide table (axe scrollable-region-focusable).
+   */
+  label: string;
   /** 32px rows instead of 36px. */
   compact?: boolean;
   /** Classes of the scroll container around the table (wide tables scroll inside it). */
   containerClassName?: string;
 }
 
-export function Table({ compact = false, containerClassName, className, ...rest }: TableProps) {
+export function Table({ label, compact = false, containerClassName, className, ...rest }: TableProps) {
   return (
     <div
+      role="region"
+      tabIndex={0}
+      aria-label={label}
       className={cn(
-        "overflow-x-auto rounded-card border border-line bg-surface-card",
+        // `relative`: sr-only text inside an overflow container is clipped only when the container
+        // is its containing block; without it the hidden text can widen the page (PR-19, BUG-022).
+        "relative overflow-x-auto rounded-card border border-line bg-surface-card",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         containerClassName,
       )}
     >

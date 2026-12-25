@@ -25,6 +25,10 @@ export function inputClasses(size: NonNullable<InputProps["size"]> = "md", class
     "w-full rounded-control border border-line-strong bg-surface-card text-text outline-none",
     "transition-colors duration-(--dur-hover) ease-ui placeholder:text-text-3",
     "focus:border-ring focus:ring-1 focus:ring-ring",
+    // A native date input has a last Tab stop (the calendar icon) where focus sits in the browser's
+    // shadow tree: `:focus` stops matching, `:focus-within` still does (P-4). For a single-stop input
+    // the two are the same, so no other field changes.
+    "focus-within:border-ring focus-within:ring-1 focus-within:ring-ring",
     "disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-text-3",
     sizeClasses[size],
     className,

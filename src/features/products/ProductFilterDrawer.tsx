@@ -178,7 +178,8 @@ export function ProductFilterDrawer({
     );
   }
 
-  // The shared Select takes no id, so the visible label is decoration and the name is its aria-label.
+  // The visible label names the select (`htmlFor`), so a click on it focuses the select, and the
+  // note under it (the depot list error) is the select's description.
   function selectField(
     label: string,
     value: string,
@@ -187,13 +188,15 @@ export function ProductFilterDrawer({
     extra?: { disabled?: boolean; error?: string; hint?: string },
   ) {
     const note = extra?.error ?? extra?.hint;
+    const fieldId = idFor(label);
     return (
       <div>
-        <span aria-hidden="true" className={LABEL}>
+        <label htmlFor={fieldId} className={LABEL}>
           {label}
-        </span>
+        </label>
         <Select
-          aria-label={label}
+          id={fieldId}
+          aria-describedby={note ? `${fieldId}-note` : undefined}
           options={options.map(([v, text]) => ({ value: v, label: text }))}
           value={value}
           disabled={extra?.disabled}
@@ -201,7 +204,7 @@ export function ProductFilterDrawer({
         />
         {note && (
           <p
-            id={`${idFor(label)}-note`}
+            id={`${fieldId}-note`}
             role={extra?.error ? "alert" : undefined}
             className={extra?.error ? ERROR : HINT}
           >

@@ -261,9 +261,6 @@
   --spacing-row-compact: 32px;
 
   /* Breakpoints: desktop-first at 1280px+ (Q2 PO decision) */
-  --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
-  --breakpoint-2xl: 1536px;
 }
 
 /* Easing: static so the variable is always emitted; the animate-* tokens above read it. */

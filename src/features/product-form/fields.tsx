@@ -1,7 +1,7 @@
 "use client";
 
 /** Labelled inputs of SCR-026 with their field error. */
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { formatMoney } from "./validation";
@@ -105,6 +105,9 @@ export function SelectField({
   disabled,
   error,
 }: SelectFieldProps) {
+  const uid = useId();
+  const id = `${uid}-select`;
+  const errorId = `${id}-error`;
   return (
     <div>
       {!hideLabel && (
@@ -114,13 +117,18 @@ export function SelectField({
         </span>
       )}
       <Select
+        id={id}
         aria-label={ariaLabel ?? label}
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={error ? errorId : undefined}
+        // Same invalid look as TextField: the danger border (PD-18), extended to selects by the PO.
+        className="aria-invalid:border-danger"
         options={options}
         value={value}
         disabled={disabled}
         onChange={(v) => onChange(v as string)}
       />
-      <FieldError message={error} />
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }

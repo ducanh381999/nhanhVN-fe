@@ -16,7 +16,12 @@ export interface SelectProps {
   multiple?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Lets a visible `<label htmlFor>` name the select; the generated id stays the default. */
+  id?: string;
   "aria-label"?: string;
+  /** Id of the element that describes the select, such as its error message. */
+  "aria-describedby"?: string;
+  "aria-invalid"?: React.AriaAttributes["aria-invalid"];
 }
 
 const sizeClasses: Record<NonNullable<SelectProps["size"]>, string> = {
@@ -33,9 +38,13 @@ export function Select({
   multiple = false,
   disabled = false,
   className = "",
+  id: idProp,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: SelectProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     if (!onChange) return;
@@ -66,6 +75,8 @@ export function Select({
         value={selectValue}
         onChange={handleChange}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
         className={cn(
           "w-full appearance-none rounded-control border border-line-strong bg-surface-card text-text",
           "outline-none transition-colors duration-(--dur-hover) ease-ui",
