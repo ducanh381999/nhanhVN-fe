@@ -5,7 +5,9 @@
  * tab, the store gate, product search and the line grid with Số tồn. T-309: editable lines,
  * discounts, live totals, payment, NV Bán hàng, note, "Lưu (F9)" through EP-058, hotkeys and the leave
  * confirmation. AC-021-40..-66, -74..-84, -85..-87, -95, -97, -98. The channel arrives as a prop;
- * nothing here names a channel.
+ * nothing here names a channel. T-313: up to 10 invoices in tabs (AC-021-106..-110). `PosScreen` hosts
+ * the tabs, the store, the leave guard and the close question; each tab is an `InvoicePanel` that stays
+ * mounted (hidden while inactive) so its typed fields, errors and save attempt are its own.
  */
 import React, { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -28,14 +30,19 @@ import {
   type SalesProduct,
 } from "./pos-api";
 import {
+  hasTabContent,
   hasUnsavedCustomer,
-  initialInvoice,
+  initialTabsState,
   isOverStock,
-  posReducer,
+  MAX_INVOICE_TABS,
+  posTabsReducer,
   resolveAmountLabels,
   type PosAction,
   type PosChannelConfig,
+  type PosTab,
+  type PosTabsAction,
 } from "./pos-state";
+import { PosTabs } from "./PosTabs";
 import { ProductSearchBox } from "./ProductSearchBox";
 import { listUserOptions, type ReferenceOption } from "./sales-invoices-api";
 import { SummaryPanel, type SummaryNotice, type SummaryPanelProps } from "./SummaryPanel";
@@ -52,13 +59,172 @@ type PanelErrors = SummaryPanelProps["errors"];
 /** AC-021-72: shown when Lưu is pressed with customer data that is neither loaded nor saved. */
 const CUSTOMER_UNSAVED = "Hãy lưu khách hàng hoặc xóa thông tin khách hàng";
 
+type UserOption = { id: string; name: string };
+
 export function PosScreen({ config }: { config: PosChannelConfig }) {
   const { labels } = config;
   const text = resolveAmountLabels(labels);
   const client = useApiClient();
   const { user } = useCurrentUser();
   const { depotId, setDepotId, depots, status: depotsStatus } = useDepotFilter();
-  const [invoice, dispatch] = useReducer(posReducer, initialInvoice);
+  const [state, tabsDispatch] = useReducer(posTabsReducer, undefined, initialTabsState);
+  const [closing, setClosing] = useState<PosTab | null>(null);
+  const [limitHit, setLimitHit] = useState(false);
+  const [users, setUsers] = useState<ReferenceOption[]>([]);
+  const [usersFailed, setUsersFailed] = useState(false);
+  const panelBase = useId();
+
+  // EP-061: NV Bán hàng options. A failure leaves the signed-in user as the one option.
+  useEffect(() => {
+    let cancelled = false;
+    listUserOptions(client)
+      .then((items) => {
+        if (!cancelled) setUsers(items);
+      })
+      .catch(() => {
+        if (!cancelled) setUsersFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
+  const userOptions = useMemo(() => {
+    const list = users.map((u) => ({ id: u.id, name: u.name }));
+    if (user && !list.some((u) => u.id === user.id)) list.unshift({ id: user.id, name: user.username });
+    return list;
+  }, [users, user]);
+
+  const tabName = (tab: PosTab) => `${labels.invoiceTab} ${tab.number}`;
+  const tabId = (key: number) => `${panelBase}-tab-${key}`;
+  const panelId = (key: number) => `${panelBase}-panel-${key}`;
+
+  const leave = useLeaveGuard(state.tabs.some((t) => t.invoice.lines.length > 0));
+  const dialogOpen = leave.pending !== null || closing !== null;
+
+  const add = () => {
+    if (state.tabs.length >= MAX_INVOICE_TABS) {
+      setLimitHit(true);
+      return;
+    }
+    setLimitHit(false);
+    tabsDispatch({ type: "addTab" });
+  };
+  const close = (key: number) => {
+    const tab = state.tabs.find((t) => t.key === key);
+    if (!tab) return;
+    setLimitHit(false);
+    if (hasTabContent(tab.invoice)) setClosing(tab);
+    else tabsDispatch({ type: "closeTab", key });
+  };
+
+  return (
+    <PageContainer title={labels.title}>
+      <PosTabs
+        label={labels.title}
+        tabs={state.tabs.map((t) => ({ key: t.key, name: tabName(t) }))}
+        activeKey={state.activeKey}
+        addLabel={text.tabs.add}
+        closeLabel={text.tabs.close}
+        limitMessage={limitHit ? text.tabs.limit.replace("{max}", String(MAX_INVOICE_TABS)) : null}
+        tabId={tabId}
+        panelId={panelId}
+        onSelect={(key) => {
+          setLimitHit(false);
+          tabsDispatch({ type: "selectTab", key });
+        }}
+        onAdd={add}
+        onClose={close}
+      />
+
+      {state.tabs.map((tab) => (
+        <InvoicePanel
+          key={tab.key}
+          config={config}
+          tab={tab}
+          active={tab.key === state.activeKey}
+          hotkeysEnabled={!dialogOpen}
+          tabId={tabId(tab.key)}
+          panelId={panelId(tab.key)}
+          depotId={depotId}
+          setDepotId={setDepotId}
+          depots={depots}
+          depotsLoading={depotsStatus === "loading"}
+          userId={user?.id ?? null}
+          userOptions={userOptions}
+          usersFailed={usersFailed}
+          tabsDispatch={tabsDispatch}
+        />
+      ))}
+
+      {leave.pending !== null && (
+        <ConfirmDialog
+          title={text.leave.title}
+          message={text.leave.message}
+          confirmLabel={text.leave.confirm}
+          onConfirm={leave.confirm}
+          onCancel={leave.cancel}
+        />
+      )}
+      {closing !== null && (
+        <ConfirmDialog
+          title={text.tabs.closeTitle}
+          message={text.tabs.closeMessage.replace("{name}", tabName(closing))}
+          confirmLabel={text.tabs.closeConfirm}
+          onConfirm={() => {
+            tabsDispatch({ type: "closeTab", key: closing.key });
+            setClosing(null);
+          }}
+          onCancel={() => setClosing(null)}
+        />
+      )}
+    </PageContainer>
+  );
+}
+
+interface InvoicePanelProps {
+  config: PosChannelConfig;
+  tab: PosTab;
+  active: boolean;
+  hotkeysEnabled: boolean;
+  tabId: string;
+  panelId: string;
+  depotId: string | null;
+  setDepotId: (id: string | null) => void;
+  depots: { id: string; name: string }[];
+  depotsLoading: boolean;
+  userId: string | null;
+  userOptions: UserOption[];
+  usersFailed: boolean;
+  tabsDispatch: React.Dispatch<PosTabsAction>;
+}
+
+/** One invoice of SCR-031: its grid, customer, totals and save. Each tab has its own attempt id (BR-079). */
+function InvoicePanel({
+  config,
+  tab,
+  active,
+  hotkeysEnabled,
+  tabId,
+  panelId,
+  depotId,
+  setDepotId,
+  depots,
+  depotsLoading,
+  userId,
+  userOptions,
+  usersFailed,
+  tabsDispatch,
+}: InvoicePanelProps) {
+  const { labels } = config;
+  const text = resolveAmountLabels(labels);
+  const client = useApiClient();
+  const invoice = tab.invoice;
+  const tabKey = tab.key;
+  const dispatch = useCallback(
+    (action: PosAction) => tabsDispatch({ type: "invoice", key: tabKey, action }),
+    [tabsDispatch, tabKey],
+  );
   const [stockRevision, setStockRevision] = useState(0);
   const [invoiceSeq, setInvoiceSeq] = useState(0);
   const [pending, setPending] = useState(false);
@@ -66,8 +232,6 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
   const [panelErrors, setPanelErrors] = useState<PanelErrors>({});
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [discountDraftInvalid, setDiscountDraftInvalid] = useState(false);
-  const [users, setUsers] = useState<ReferenceOption[]>([]);
-  const [usersFailed, setUsersFailed] = useState(false);
   const storeId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
@@ -99,33 +263,20 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
     return () => {
       cancelled = true;
     };
-  }, [client, depotId, stockRevision]);
+  }, [client, depotId, stockRevision, dispatch]);
 
-  // EP-061: NV Bán hàng options. A failure leaves the signed-in user as the one option.
+  // A tab that comes back to the front re-reads the Số tồn: the other tabs may have sold since (BR-089).
+  const wasActive = useRef(active);
   useEffect(() => {
-    let cancelled = false;
-    listUserOptions(client)
-      .then((items) => {
-        if (!cancelled) setUsers(items);
-      })
-      .catch(() => {
-        if (!cancelled) setUsersFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
+    if (active && !wasActive.current) setStockRevision((n) => n + 1);
+    wasActive.current = active;
+  }, [active]);
 
   // The signed-in user is the default NV Bán hàng until the user picks another (AC-021-74).
   const view = useMemo(
-    () => ({ ...invoice, salespersonUserId: invoice.salespersonUserId ?? user?.id ?? null }),
-    [invoice, user],
+    () => ({ ...invoice, salespersonUserId: invoice.salespersonUserId ?? userId }),
+    [invoice, userId],
   );
-  const userOptions = useMemo(() => {
-    const list = users.map((u) => ({ id: u.id, name: u.name }));
-    if (user && !list.some((u) => u.id === user.id)) list.unshift({ id: user.id, name: user.username });
-    return list;
-  }, [users, user]);
 
   const calc = useMemo(
     () =>
@@ -141,7 +292,7 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
     setPanelErrors({});
     setLineErrors({});
     dispatch(action);
-  }, []);
+  }, [dispatch]);
 
   const pick = useCallback(
     (p: SalesProduct) => {
@@ -221,7 +372,6 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
 
   const fillPaid = () => send({ type: "setCustomerPaid", amount: calc.totalAmount });
 
-  const leave = useLeaveGuard(invoice.lines.length > 0);
   usePosHotkeys(
     {
       onSearch: () => searchRef.current?.focus(),
@@ -234,27 +384,14 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
       },
       onSave: () => void save(),
     },
-    leave.pending === null,
+    active && hotkeysEnabled,
   );
 
   const storeOptions = depots.map((d) => ({ value: d.id, label: d.name }));
 
   return (
-    <PageContainer title={labels.title}>
-      <div role="tablist" aria-label={labels.title} className="flex gap-1 border-b border-line">
-        <button
-          type="button"
-          role="tab"
-          id="pos-invoice-tab"
-          aria-selected="true"
-          aria-controls="pos-invoice-panel"
-          className={`${tabBase} ${tabOn}`}
-        >
-          {`${labels.invoiceTab} 1`}
-        </button>
-      </div>
-
-      <div id="pos-invoice-panel" role="tabpanel" aria-labelledby="pos-invoice-tab" className="flex flex-col gap-4">
+    <>
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId} hidden={!active} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex w-56 min-w-0 flex-col gap-1">
             <label htmlFor={storeId} className="text-sm font-medium text-text-2">
@@ -265,7 +402,7 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
               options={storeOptions}
               placeholder={labels.storePlaceholder}
               value={depotId ?? ""}
-              disabled={depotsStatus === "loading"}
+              disabled={depotsLoading}
               onChange={(v) => setDepotId((v as string) === "" ? null : (v as string))}
             />
           </div>
@@ -292,9 +429,9 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
               <button
                 type="button"
                 role="tab"
-                id="pos-customer-tab"
+                id={`${panelId}-customer-tab`}
                 aria-selected="true"
-                aria-controls="pos-customer-panel"
+                aria-controls={`${panelId}-customer-panel`}
                 className={`${tabBase} ${tabOn}`}
               >
                 {labels.customerTab}
@@ -313,7 +450,7 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
                 </button>
               ))}
             </div>
-            <div id="pos-customer-panel" role="tabpanel" aria-labelledby="pos-customer-tab">
+            <div id={`${panelId}-customer-panel`} role="tabpanel" aria-labelledby={`${panelId}-customer-tab`}>
               <CustomerQuickPanel
                 hint={labels.customerTabHint}
                 unsupported={labels.unsupported}
@@ -363,16 +500,7 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
         </div>
       </div>
 
-      {leave.pending !== null && (
-        <ConfirmDialog
-          title={text.leave.title}
-          message={text.leave.message}
-          confirmLabel={text.leave.confirm}
-          onConfirm={leave.confirm}
-          onCancel={leave.cancel}
-        />
-      )}
-    </PageContainer>
+    </>
   );
 }
 

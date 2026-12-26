@@ -99,6 +99,15 @@ export interface PosAmountLabels {
     totalMismatch: string;
   };
   leave: { title: string; message: string; confirm: string };
+  /** Invoice tabs (T-313, BR-091). `{name}` is the tab text, `{max}` the limit. */
+  tabs: {
+    add: string;
+    close: string;
+    closeTitle: string;
+    closeMessage: string;
+    closeConfirm: string;
+    limit: string;
+  };
 }
 
 export type PartialAmountLabels = {
@@ -154,6 +163,14 @@ export const DEFAULT_AMOUNT_LABELS: PosAmountLabels = {
     title: "Rời khỏi hóa đơn?",
     message: "Hóa đơn chưa lưu sẽ bị bỏ.",
     confirm: "Rời đi",
+  },
+  tabs: {
+    add: "Thêm hóa đơn",
+    close: "Đóng",
+    closeTitle: "Đóng hóa đơn?",
+    closeMessage: "{name} có nội dung chưa lưu, đóng sẽ bị bỏ.",
+    closeConfirm: "Đóng hóa đơn",
+    limit: "Tối đa {max} hóa đơn cùng lúc.",
   },
 };
 
@@ -406,6 +423,86 @@ export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
       return { ...state, customer: EMPTY_CUSTOMER_SLICE };
     case "newInvoice":
       return { ...initialInvoice, salespersonUserId: state.salespersonUserId };
+  }
+}
+
+/** At most this many invoices are open at once (BR-091, ASSUMPTION Q-021-1). */
+export const MAX_INVOICE_TABS = 10;
+
+/** One open invoice. `key` never repeats; `number` is the "Hóa đơn n" text. */
+export interface PosTab {
+  key: number;
+  number: number;
+  invoice: PosInvoice;
+}
+
+/** The open invoices and the active one. Never stored (BR-091). */
+export interface PosTabsState {
+  tabs: PosTab[];
+  activeKey: number;
+  nextKey: number;
+}
+
+export type PosTabsAction =
+  /** An invoice action for one tab, whichever is active (a save answers after the user moved on). */
+  | { type: "invoice"; key: number; action: PosAction }
+  | { type: "addTab" }
+  | { type: "selectTab"; key: number }
+  /** The last tab is replaced by a new empty one (AC-021-107). */
+  | { type: "closeTab"; key: number };
+
+export function initialTabsState(): PosTabsState {
+  return { tabs: [{ key: 0, number: 1, invoice: initialInvoice }], activeKey: 0, nextKey: 1 };
+}
+
+/** Anything typed that closing the tab would lose (AC-021-107). */
+export function hasTabContent(invoice: PosInvoice): boolean {
+  return (
+    invoice.lines.length > 0 ||
+    invoice.invoiceDiscount !== null ||
+    invoice.note.trim() !== "" ||
+    invoice.customer.loaded !== null ||
+    hasUnsavedCustomer(invoice.customer)
+  );
+}
+
+function lowestFreeNumber(tabs: PosTab[]): number {
+  const used = new Set(tabs.map((t) => t.number));
+  let n = 1;
+  while (used.has(n)) n += 1;
+  return n;
+}
+
+export function posTabsReducer(state: PosTabsState, action: PosTabsAction): PosTabsState {
+  switch (action.type) {
+    case "invoice": {
+      if (!state.tabs.some((t) => t.key === action.key)) return state;
+      return {
+        ...state,
+        tabs: state.tabs.map((t) =>
+          t.key === action.key ? { ...t, invoice: posReducer(t.invoice, action.action) } : t,
+        ),
+      };
+    }
+    case "addTab": {
+      if (state.tabs.length >= MAX_INVOICE_TABS) return state;
+      const tab: PosTab = { key: state.nextKey, number: lowestFreeNumber(state.tabs), invoice: initialInvoice };
+      return { tabs: [...state.tabs, tab], activeKey: tab.key, nextKey: state.nextKey + 1 };
+    }
+    case "selectTab":
+      return state.tabs.some((t) => t.key === action.key) ? { ...state, activeKey: action.key } : state;
+    case "closeTab": {
+      const index = state.tabs.findIndex((t) => t.key === action.key);
+      if (index < 0) return state;
+      if (state.tabs.length === 1) {
+        const tab: PosTab = { key: state.nextKey, number: 1, invoice: initialInvoice };
+        return { tabs: [tab], activeKey: tab.key, nextKey: state.nextKey + 1 };
+      }
+      const tabs = state.tabs.filter((t) => t.key !== action.key);
+      const activeKey =
+        state.activeKey === action.key ? tabs[Math.max(0, index - 1)].key : state.activeKey;
+      return { ...state, tabs, activeKey };
+    }
   }
 }
 

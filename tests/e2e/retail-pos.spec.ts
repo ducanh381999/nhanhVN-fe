@@ -290,6 +290,28 @@ test.describe("retail POS customer tab with stubbed data (T-310)", () => {
   });
 });
 
+test.describe("retail POS invoice tabs with stubbed data (T-313)", () => {
+  test("opens Hóa đơn 2, keeps each tab's lines and asks before closing a tab with content (AC-021-106, -107)", async ({ page }) => {
+    await stubApi(page);
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await pickWatch(page);
+
+    await page.getByRole("button", { name: "Thêm hóa đơn" }).click();
+    await expect(page.getByRole("tab", { name: "Hóa đơn 2" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Chưa có sản phẩm")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Hóa đơn 1" }).click();
+    await expect(page.getByRole("row", { name: /SP00011/ })).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Đóng Hóa đơn 1" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Đóng hóa đơn" }).click();
+    await expect(page.getByRole("tab", { name: "Hóa đơn 1" })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Hóa đơn 2" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
 test.describe("retail POS shell with stubbed data (T-308)", () => {
   test.beforeEach(async ({ page }) => {
     await stubApi(page);

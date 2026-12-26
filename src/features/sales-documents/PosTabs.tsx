@@ -1,0 +1,80 @@
+"use client";
+
+/**
+ * Invoice tabs of SCR-031 (BR-091, AC-021-106..-108): "Hóa đơn n", "+" to open one, a close button on
+ * each. The tab itself is the `role="tab"` button; the close button is its sibling so the tab keeps its
+ * plain name. Asking before a close with content, and the limit, are decided by the host.
+ */
+import React from "react";
+
+const tabBase =
+  "px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const tabOn = "-mb-px border-b-2 border-accent font-medium text-text";
+const tabOff = "text-text-3 hover:text-text";
+const iconButton =
+  "rounded px-2 py-2 text-base text-text-3 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed";
+
+export interface PosTabItem {
+  key: number;
+  /** The visible text, e.g. "Hóa đơn 2". */
+  name: string;
+}
+
+export interface PosTabsProps {
+  label: string;
+  tabs: PosTabItem[];
+  activeKey: number;
+  addLabel: string;
+  closeLabel: string;
+  /** Shown while the limit is reached and "+" was pressed. */
+  limitMessage: string | null;
+  tabId: (key: number) => string;
+  panelId: (key: number) => string;
+  onSelect: (key: number) => void;
+  onAdd: () => void;
+  onClose: (key: number) => void;
+}
+
+export function PosTabs(props: PosTabsProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div role="tablist" aria-label={props.label} className="flex flex-wrap items-center gap-1 border-b border-line">
+        {props.tabs.map((tab) => {
+          const active = tab.key === props.activeKey;
+          return (
+            <div key={tab.key} role="presentation" className="flex items-center">
+              <button
+                type="button"
+                role="tab"
+                id={props.tabId(tab.key)}
+                aria-selected={active}
+                aria-controls={props.panelId(tab.key)}
+                tabIndex={active ? 0 : -1}
+                className={`${tabBase} ${active ? tabOn : tabOff}`}
+                onClick={() => props.onSelect(tab.key)}
+              >
+                {tab.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`${props.closeLabel} ${tab.name}`}
+                className={iconButton}
+                onClick={() => props.onClose(tab.key)}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          );
+        })}
+        <button type="button" aria-label={props.addLabel} title={props.addLabel} className={iconButton} onClick={props.onAdd}>
+          <span aria-hidden="true">+</span>
+        </button>
+      </div>
+      {props.limitMessage && (
+        <p role="alert" className="text-sm text-danger">
+          {props.limitMessage}
+        </p>
+      )}
+    </div>
+  );
+}
