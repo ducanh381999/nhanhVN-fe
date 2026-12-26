@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { inputClasses } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useApiClient } from "@/lib/api/use-api-client";
+import { DEFAULT_PRICE_FIELD, type SalesPriceField } from "./channel";
 import { formatAmount } from "./format";
 import { searchSalesProducts, type SalesProduct } from "./pos-api";
 import type { PosLabels } from "./pos-state";
@@ -24,13 +25,15 @@ type Outcome = { key: string; status: "success"; items: SalesProduct[] } | { key
 
 export interface ProductSearchBoxProps {
   labels: PosLabels;
+  /** The channel's product price field: the price shown in each result. */
+  priceField?: SalesPriceField;
   /** The invoice store; without one the box is off (store gate, AC-021-41). */
   depotId: string | null;
   onPick: (product: SalesProduct) => void;
   inputRef?: React.Ref<HTMLInputElement>;
 }
 
-export function ProductSearchBox({ labels, depotId, onPick, inputRef }: ProductSearchBoxProps) {
+export function ProductSearchBox({ labels, priceField = DEFAULT_PRICE_FIELD, depotId, onPick, inputRef }: ProductSearchBoxProps) {
   const client = useApiClient();
   const inputId = useId();
   const listId = useId();
@@ -184,7 +187,7 @@ export function ProductSearchBox({ labels, depotId, onPick, inputRef }: ProductS
                 <span className="shrink-0 text-right">
                   {p.sellable ? (
                     <>
-                      <span className="block font-mono tabular-nums">{formatAmount(p.sellPrice)}</span>
+                      <span className="block font-mono tabular-nums">{formatAmount(p[priceField])}</span>
                       <span className="block text-xs text-text-2">
                         {labels.stockLabel}:{" "}
                         <span className="font-mono tabular-nums">

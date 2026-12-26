@@ -36,10 +36,28 @@ export interface PosTabsProps {
 }
 
 export function PosTabs(props: PosTabsProps) {
+  const buttons = React.useRef(new Map<number, HTMLButtonElement>());
+
+  /** WAI-ARIA tabs: arrows move between tabs (wrapping), Home and End jump to the ends; focus follows selection. */
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = props.tabs.length - 1;
+    let target: number;
+    if (e.key === "ArrowRight") target = index === last ? 0 : index + 1;
+    else if (e.key === "ArrowLeft") target = index === 0 ? last : index - 1;
+    else if (e.key === "Home") target = 0;
+    else if (e.key === "End") target = last;
+    else return;
+    e.preventDefault();
+    const next = props.tabs[target];
+    if (!next) return;
+    props.onSelect(next.key);
+    buttons.current.get(next.key)?.focus();
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <div role="tablist" aria-label={props.label} className="flex flex-wrap items-center gap-1 border-b border-line">
-        {props.tabs.map((tab) => {
+        {props.tabs.map((tab, index) => {
           const active = tab.key === props.activeKey;
           return (
             <div key={tab.key} role="presentation" className="flex items-center">
@@ -51,7 +69,12 @@ export function PosTabs(props: PosTabsProps) {
                 aria-controls={props.panelId(tab.key)}
                 tabIndex={active ? 0 : -1}
                 className={`${tabBase} ${active ? tabOn : tabOff}`}
+                ref={(el) => {
+                  if (el) buttons.current.set(tab.key, el);
+                  else buttons.current.delete(tab.key);
+                }}
                 onClick={() => props.onSelect(tab.key)}
+                onKeyDown={(e) => onTabKeyDown(e, index)}
               >
                 {tab.name}
               </button>

@@ -38,10 +38,10 @@ import {
   posTabsReducer,
   resolveAmountLabels,
   type PosAction,
-  type PosChannelConfig,
   type PosTab,
   type PosTabsAction,
 } from "./pos-state";
+import type { PosChannelConfig } from "./channel";
 import { PosTabs } from "./PosTabs";
 import { ProductSearchBox } from "./ProductSearchBox";
 import { listUserOptions, type ReferenceOption } from "./sales-invoices-api";
@@ -406,7 +406,7 @@ function InvoicePanel({
               onChange={(v) => setDepotId((v as string) === "" ? null : (v as string))}
             />
           </div>
-          <ProductSearchBox labels={labels} depotId={depotId} onPick={pick} inputRef={searchRef} key={depotId ?? "none"} />
+          <ProductSearchBox labels={labels} priceField={config.priceField} depotId={depotId} onPick={pick} inputRef={searchRef} key={depotId ?? "none"} />
         </div>
 
         {!depotId && <Alert variant="warning">{labels.storeGate}</Alert>}
@@ -455,7 +455,7 @@ function InvoicePanel({
                 hint={labels.customerTabHint}
                 unsupported={labels.unsupported}
                 customer={invoice.customer}
-                customerType={config.customerType ?? config.channel}
+                customerType={config.customerType}
                 phoneRef={phoneRef}
                 onField={(field, value) => {
                   setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));

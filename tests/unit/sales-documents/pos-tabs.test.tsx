@@ -149,6 +149,45 @@ describe("opening and switching tabs (AC-021-106)", () => {
   });
 });
 
+describe("keyboard use of the tabs (F-229, WAI-ARIA tabs)", () => {
+  it("only the active tab is a Tab stop; arrows, Home and End move focus and selection", async () => {
+    await open();
+    await add();
+    await add();
+    expect(tabButton(3)).toHaveAttribute("aria-selected", "true");
+    expect(tabButton(3)).toHaveAttribute("tabindex", "0");
+    expect(tabButton(1)).toHaveAttribute("tabindex", "-1");
+
+    tabButton(3).focus();
+    await userEvent.keyboard("{ArrowRight}"); // wraps to the first
+    expect(tabButton(1)).toHaveFocus();
+    expect(tabButton(1)).toHaveAttribute("aria-selected", "true");
+    expect(tabButton(1)).toHaveAttribute("tabindex", "0");
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(tabButton(2)).toHaveFocus();
+    expect(tabButton(2)).toHaveAttribute("aria-selected", "true");
+
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}"); // 1, then wraps to the last
+    expect(tabButton(3)).toHaveFocus();
+    expect(tabButton(3)).toHaveAttribute("aria-selected", "true");
+
+    await userEvent.keyboard("{Home}");
+    expect(tabButton(1)).toHaveFocus();
+    expect(tabButton(1)).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{End}");
+    expect(tabButton(3)).toHaveFocus();
+    expect(tabButton(3)).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("a mouse click still selects a tab", async () => {
+    await open();
+    await add();
+    await userEvent.click(tabButton(1));
+    expect(tabButton(1)).toHaveAttribute("aria-selected", "true");
+  });
+});
+
 describe("closing a tab (AC-021-107)", () => {
   it("an empty tab closes without a question", async () => {
     await open();

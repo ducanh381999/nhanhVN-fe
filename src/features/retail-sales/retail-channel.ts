@@ -1,9 +1,9 @@
 /**
  * The retail channel setting (ADR-030 D-1). The only place that holds retail wording and routes.
  */
-import type { FilterableChannelConfig, FilterFieldSchema } from "@/features/sales-documents/filter-fields";
-
-import type { PosChannelConfig } from "@/features/sales-documents/pos-state";
+import { toPosConfig, type SalesChannelConfig } from "@/features/sales-documents/channel";
+import type { FilterFieldSchema } from "@/features/sales-documents/filter-fields";
+import type { PosLabels } from "@/features/sales-documents/pos-state";
 
 const off =(label: string): FilterFieldSchema => ({ kind: "disabled", key: label, label });
 
@@ -36,10 +36,7 @@ export const RETAIL_FILTER_FIELDS: FilterFieldSchema[] = [
 ];
 
 /** Wording and price field of the create screen SCR-031 (T-308). Giá bán lẻ = `sellPrice` (BR-070). */
-export const RETAIL_POS_CHANNEL: PosChannelConfig = {
-  priceField: "sellPrice",
-  channel: "retail",
-  labels: {
+const RETAIL_POS_LABELS: PosLabels = {
     title: "Bán lẻ",
     invoiceTab: "Hóa đơn",
     storeLabel: "Cửa hàng bán",
@@ -74,14 +71,16 @@ export const RETAIL_POS_CHANNEL: PosChannelConfig = {
       goodsAmount: "Tiền hàng",
       lineAmount: "Thành tiền",
     },
-  },
 };
 
-export const RETAIL_CHANNEL: FilterableChannelConfig = {
+/** The one retail setting: `channel` and `priceField` are stated here and nowhere else. */
+export const RETAIL_CHANNEL: SalesChannelConfig = {
   filterFields: RETAIL_FILTER_FIELDS,
   channel: "retail",
   routeBase: "/sales/stores/retail",
   priceField: "sellPrice",
+  customerType: "retail",
+  pos: RETAIL_POS_LABELS,
   listColumns: [
     { key: "creator", header: "Người tạo" },
     { key: "number", header: "ID" },
@@ -114,3 +113,6 @@ export const RETAIL_CHANNEL: FilterableChannelConfig = {
     loadError: "Không tải được danh sách hóa đơn.",
   },
 };
+
+/** The create-screen view of `RETAIL_CHANNEL` (SCR-031). Giá bán lẻ = `sellPrice` (BR-070). */
+export const RETAIL_POS_CHANNEL = toPosConfig(RETAIL_CHANNEL);

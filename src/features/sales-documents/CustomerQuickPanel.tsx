@@ -68,7 +68,7 @@ export interface CustomerQuickPanelProps {
   unsupported: string;
   customer: CustomerSlice;
   /** `type` of a created customer (customers-api `CustomerType`). */
-  customerType: string | undefined;
+  customerType: string;
   phoneRef: React.Ref<HTMLInputElement>;
   onField: (field: keyof CustomerDraft, value: string) => void;
   onLoaded: (customer: CustomerDetail) => void;

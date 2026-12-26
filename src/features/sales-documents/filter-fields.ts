@@ -20,7 +20,5 @@ export type FilterFieldSchema =
   /** Shown disabled with the unsupported hint; has no state and is never sent. */
   | { kind: "disabled"; key: string; label: string };
 
-/** A channel setting that also lists drawer fields. No fields means the drawer is not offered. */
-export interface FilterableChannelConfig extends SalesChannelConfig {
-  filterFields?: FilterFieldSchema[];
-}
+/** The channel setting; it now carries `filterFields` itself. Kept as a name for the drawer's imports. */
+export type FilterableChannelConfig = SalesChannelConfig;

@@ -12,7 +12,7 @@ import { Tag } from "@/components/ui/tag";
 import { ProductImage } from "@/features/product-detail/ProductImage";
 import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import type { ApiError } from "@/lib/api/client";
-import type { SalesChannelConfig } from "./channel";
+import type { ListColumnKey, SalesChannelConfig } from "./channel";
 import { formatAmount, formatDayMonthTime, formatDiscountPercent } from "./format";
 import { LabelChips } from "./LabelChips";
 import { INVOICE_CANCELLED, type SalesInvoice, type SalesInvoiceLine } from "./types";
@@ -197,70 +197,29 @@ function InvoiceGroup({
     <TBody>
       {invoice.lines.map((line, index) => (
         <Tr key={String(line.lineNo)} className={ROW}>
+          {config.listColumns.map((column) => {
+            // A line cell sits on every sub-row; an invoice cell only on the first and spans them all.
+            if (isLineColumn(column.key)) {
+              return (
+                <Td key={column.key} numeric={column.numeric} className={`${CELL} ${LINE_CELL_WIDTH[column.key] ?? ""}`}>
+                  {renderLineCell(column.key, line)}
+                </Td>
+              );
+            }
+            if (index !== 0) return null;
+            return (
+              <Td
+                key={column.key}
+                numeric={column.numeric}
+                rowSpan={span}
+                className={`${CELL} align-top ${INVOICE_CELL_WIDTH[column.key] ?? ""}`}
+              >
+                {renderInvoiceCell(column.key, invoice, discount, cancelled)}
+              </Td>
+            );
+          })}
           {index === 0 && (
             <>
-              {/* Người tạo */}
-              <Td rowSpan={span} className={`${CELL} min-w-28 align-top`}>
-                <span className="block">{invoice.createdBy.username}</span>
-                <span className="block font-mono text-xs tabular-nums text-text-3">
-                  {formatDayMonthTime(invoice.createdAt)}
-                </span>
-              </Td>
-              {/* ID */}
-              <Td rowSpan={span} className={`${CELL} min-w-24 align-top`}>
-                <span className="block font-mono tabular-nums">{String(invoice.number)}</span>
-                {cancelled ? (
-                  <Tag label={CANCELLED_MARK} className="mt-1" />
-                ) : (
-                  invoice.stockIssued && <Tag label="ĐÃ XUẤT TỒN" variant="primary" className="mt-1" />
-                )}
-                <div className="mt-1">
-                  <LabelChips labels={invoice.labels} />
-                </div>
-              </Td>
-              {/* Khách hàng */}
-              <Td rowSpan={span} className={`${CELL} min-w-36 align-top`}>
-                {invoice.customer && (
-                  <>
-                    <span className="block wrap-anywhere">{invoice.customer.name}</span>
-                    {invoice.customer.phone && (
-                      <span className="block font-mono text-xs tabular-nums text-text-3">
-                        {invoice.customer.phone}
-                      </span>
-                    )}
-                  </>
-                )}
-              </Td>
-            </>
-          )}
-          <LineCells line={line} />
-          {index === 0 && (
-            <>
-              {/* Chiết khấu */}
-              <Td numeric rowSpan={span} className={`${CELL} align-top`}>
-                {discount > 0 && (
-                  <>
-                    <span>{formatAmount(invoice.discountTotal)}</span>
-                    {invoice.discountPercent !== null && (
-                      <span className="block text-xs text-text-3">
-                        ({formatDiscountPercent(invoice.discountPercent)})
-                      </span>
-                    )}
-                  </>
-                )}
-              </Td>
-              {/* Tổng tiền */}
-              <Td numeric rowSpan={span} className={`${CELL} align-top`}>
-                {formatAmount(invoice.totalAmount)}
-              </Td>
-              {/* Thanh toán */}
-              <Td numeric rowSpan={span} className={`${CELL} align-top`}>
-                <PaymentCell method={invoice.paymentMethod} amount={formatAmount(invoice.paidAmount)} />
-              </Td>
-              {/* Ghi chú */}
-              <Td rowSpan={span} className={`${CELL} max-w-64 min-w-40 align-top`}>
-                {invoice.note && <span className="block whitespace-pre-wrap wrap-anywhere">{invoice.note}</span>}
-              </Td>
               {/* Row menu: only "Hủy hóa đơn", only for a completed invoice (AC-021-100, -104, -105) */}
               <Td rowSpan={span} className={`${CELL} align-top`}>
                 {cancelled ? null : onCancel ? (
@@ -300,12 +259,87 @@ function InvoiceGroup({
   );
 }
 
-/** Sản phẩm, Giá bán (with the orange invoice-discount share) and SL of one line. */
-function LineCells({ line }: { line: SalesInvoiceLine }) {
+/** Columns that show one value per line; every other column shows one value per invoice. */
+type LineColumnKey = "product" | "price" | "quantity";
+
+function isLineColumn(key: ListColumnKey): key is LineColumnKey {
+  return key === "product" || key === "price" || key === "quantity";
+}
+
+const LINE_CELL_WIDTH: Partial<Record<ListColumnKey, string>> = { product: "min-w-56" };
+
+const INVOICE_CELL_WIDTH: Partial<Record<ListColumnKey, string>> = {
+  creator: "min-w-28",
+  number: "min-w-24",
+  customer: "min-w-36",
+  note: "max-w-64 min-w-40",
+};
+
+/** The content of one invoice-level cell (BR-066). */
+function renderInvoiceCell(key: ListColumnKey, invoice: SalesInvoice, discount: number, cancelled: boolean) {
+  switch (key) {
+    case "creator":
+      return (
+        <>
+          <span className="block">{invoice.createdBy.username}</span>
+          <span className="block font-mono text-xs tabular-nums text-text-3">
+            {formatDayMonthTime(invoice.createdAt)}
+          </span>
+        </>
+      );
+    case "number":
+      return (
+        <>
+          <span className="block font-mono tabular-nums">{String(invoice.number)}</span>
+          {cancelled ? (
+            <Tag label={CANCELLED_MARK} className="mt-1" />
+          ) : (
+            invoice.stockIssued && <Tag label="ĐÃ XUẤT TỒN" variant="primary" className="mt-1" />
+          )}
+          <div className="mt-1">
+            <LabelChips labels={invoice.labels} />
+          </div>
+        </>
+      );
+    case "customer":
+      return (
+        invoice.customer && (
+          <>
+            <span className="block wrap-anywhere">{invoice.customer.name}</span>
+            {invoice.customer.phone && (
+              <span className="block font-mono text-xs tabular-nums text-text-3">{invoice.customer.phone}</span>
+            )}
+          </>
+        )
+      );
+    case "discount":
+      return (
+        discount > 0 && (
+          <>
+            <span>{formatAmount(invoice.discountTotal)}</span>
+            {invoice.discountPercent !== null && (
+              <span className="block text-xs text-text-3">({formatDiscountPercent(invoice.discountPercent)})</span>
+            )}
+          </>
+        )
+      );
+    case "total":
+      return formatAmount(invoice.totalAmount);
+    case "payment":
+      return <PaymentCell method={invoice.paymentMethod} amount={formatAmount(invoice.paidAmount)} />;
+    case "note":
+      return invoice.note && <span className="block whitespace-pre-wrap wrap-anywhere">{invoice.note}</span>;
+    default:
+      return null;
+  }
+}
+
+/** The content of one line-level cell: Sản phẩm, Giá bán (with the orange invoice-discount share) or SL. */
+function renderLineCell(key: LineColumnKey, line: SalesInvoiceLine) {
   const share = toNumber(line.allocatedDiscountAmount);
-  return (
-    <>
-      <Td className={`${CELL} min-w-56`}>
+  switch (key) {
+    case "product":
+      return (
         <div className="flex items-center gap-3">
           <ProductImage
             fileId={line.imageFileId}
@@ -326,21 +360,22 @@ function LineCells({ line }: { line: SalesInvoiceLine }) {
             <span className="block font-mono text-xs tabular-nums text-text-3">{line.productCode}</span>
           </div>
         </div>
-      </Td>
-      <Td numeric className={CELL}>
-        <span>{formatAmount(line.unitPrice)}</span>
-        {share > 0 && (
-          <span className="block text-xs text-warning">
-            <span className="sr-only">Chiết khấu phân bổ: </span>
-            <span>{formatAmount(line.allocatedDiscountAmount)}</span>
-          </span>
-        )}
-      </Td>
-      <Td numeric className={CELL}>
-        {formatAmount(line.quantity)}
-      </Td>
-    </>
-  );
+      );
+    case "price":
+      return (
+        <>
+          <span>{formatAmount(line.unitPrice)}</span>
+          {share > 0 && (
+            <span className="block text-xs text-warning">
+              <span className="sr-only">Chiết khấu phân bổ: </span>
+              <span>{formatAmount(line.allocatedDiscountAmount)}</span>
+            </span>
+          )}
+        </>
+      );
+    case "quantity":
+      return formatAmount(line.quantity);
+  }
 }
 
 function PaymentCell({ method, amount }: { method: string; amount: string }) {
