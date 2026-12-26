@@ -4,14 +4,15 @@
  * SalesInvoiceListScreen: the invoice list (SCR-029) of one sales channel (ADR-030).
  * EP-057, AC-021-1..26, AC-021-37. The channel arrives as a prop; nothing here names a channel.
  */
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { PageContainer } from "@/components/layout/page-container";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { RangePagination } from "@/features/suppliers/RangePagination";
-import type { SalesChannelConfig } from "./channel";
+import { FilterDrawer } from "./FilterDrawer";
+import type { FilterableChannelConfig } from "./filter-fields";
 import { defaultFilterState, PAGE_SIZE, toListQuery, type SalesInvoiceFilterState } from "./filter-state";
 import { QuickFilterBar } from "./QuickFilterBar";
 import { listSalesInvoices } from "./sales-invoices-api";
@@ -19,9 +20,13 @@ import { SalesInvoiceTable } from "./SalesInvoiceTable";
 import { toNumber } from "@/lib/format/number";
 import type { SalesInvoiceListPage } from "./types";
 
-export function SalesInvoiceListScreen({ config }: { config: SalesChannelConfig }) {
+export function SalesInvoiceListScreen({ config }: { config: FilterableChannelConfig }) {
   const { labels } = config;
-  const { depotId } = useDepotFilter();
+  const { depotId, setDepotId } = useDepotFilter();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // The quick bar keeps its own draft; a new key makes it start again from the applied values
+  // after the drawer changed them (AC-021-34, -35). A quick-bar apply does not change it.
+  const [barKey, setBarKey] = useState(0);
   const [filters, setFilters] = useState<SalesInvoiceFilterState>(() => defaultFilterState());
   const [page, setPage] = useState(1);
   // Back to page 1 when the store changes (previous-value pattern, as in the product list).
@@ -44,6 +49,29 @@ export function SalesInvoiceListScreen({ config }: { config: SalesChannelConfig 
     setFilters(next);
     setPage(1);
     setRevision((r) => r + 1);
+  }
+
+  // The remounted bar has a new arrow button: the old opener is gone, so focus goes to the new one.
+  const barRef = useRef<HTMLDivElement>(null);
+  const refocusArrow = useRef(false);
+  useEffect(() => {
+    if (drawerOpen || !refocusArrow.current) return;
+    refocusArrow.current = false;
+    barRef.current?.querySelector<HTMLElement>(`button[aria-label="${labels.filterMore}"]`)?.focus();
+  }, [drawerOpen, labels.filterMore]);
+
+  function applyFromDrawer(next: SalesInvoiceFilterState, nextDepotId: string | null) {
+    setDepotId(nextDepotId);
+    apply(next);
+    setBarKey((k) => k + 1);
+    refocusArrow.current = true;
+    setDrawerOpen(false);
+  }
+
+  function clearFromDrawer() {
+    setDepotId(null);
+    apply(defaultFilterState());
+    setBarKey((k) => k + 1);
   }
 
   return (
@@ -84,7 +112,25 @@ export function SalesInvoiceListScreen({ config }: { config: SalesChannelConfig 
       </div>
 
       <div id="sales-tabpanel" role="tabpanel" aria-labelledby="sales-tab-all" className="flex flex-col gap-4">
-        <QuickFilterBar config={config} applied={filters} onApply={apply} />
+        <div ref={barRef}>
+          <QuickFilterBar
+            key={barKey}
+            config={config}
+            applied={filters}
+            onApply={apply}
+            onOpenDrawer={config.filterFields?.length ? () => setDrawerOpen(true) : undefined}
+          />
+        </div>
+        {drawerOpen && (
+          <FilterDrawer
+            config={config}
+            applied={filters}
+            depotId={depotId}
+            onApply={applyFromDrawer}
+            onClear={clearFromDrawer}
+            onClose={() => setDrawerOpen(false)}
+          />
+        )}
 
         <SalesInvoiceTable
           config={config}

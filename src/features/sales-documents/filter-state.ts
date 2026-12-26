@@ -13,7 +13,28 @@ export interface SalesInvoiceFilterState {
   /** Business dates, "YYYY-MM-DD". */
   from: string;
   to: string;
+  /**
+   * Drawer filters (SCR-030, BR-064). Optional on purpose: absent means "not applied", so the
+   * default state and the quick-filter tests keep their five keys. Blank is never sent.
+   */
+  categoryId?: string;
+  customerTag?: string;
+  companyName?: string;
+  taxCode?: string;
+  createdByUserId?: string;
+  salespersonUserId?: string;
+  note?: string;
 }
+
+/** The EP-057 query: the quick-filter query plus the drawer parameters. */
+export type SalesInvoiceQuery = SalesInvoiceListQuery &
+  Pick<
+    SalesInvoiceFilterState,
+    "categoryId" | "customerTag" | "companyName" | "taxCode" | "createdByUserId" | "salespersonUserId" | "note"
+  >;
+
+/** Server limits of the trimmed drawer text filters (EP-057). */
+const DRAWER_TEXT_LIMITS = { customerTag: 50, companyName: 200, taxCode: 20, note: 100 } as const;
 
 export interface FilterErrors {
   number?: string;
@@ -62,12 +83,16 @@ export function validateFilters(f: SalesInvoiceFilterState): FilterErrors {
 
 /** Trim the text filters and cut them to the server limit (1..100). */
 export function normalizeFilters(f: SalesInvoiceFilterState): SalesInvoiceFilterState {
-  return {
+  const out: SalesInvoiceFilterState = {
     ...f,
     number: f.number.trim(),
     customer: f.customer.trim().slice(0, 100),
     product: f.product.trim().slice(0, 100),
   };
+  for (const [key, limit] of Object.entries(DRAWER_TEXT_LIMITS) as [keyof typeof DRAWER_TEXT_LIMITS, number][]) {
+    if (f[key] !== undefined) out[key] = f[key].trim().slice(0, limit);
+  }
+  return out;
 }
 
 export function toListQuery(
@@ -75,7 +100,7 @@ export function toListQuery(
   f: SalesInvoiceFilterState,
   depotId: string | null,
   page: number,
-): SalesInvoiceListQuery {
+): SalesInvoiceQuery {
   return {
     channel: config.channel,
     page,
@@ -86,5 +111,12 @@ export function toListQuery(
     number: f.number,
     customer: f.customer,
     product: f.product,
+    categoryId: f.categoryId,
+    customerTag: f.customerTag,
+    companyName: f.companyName,
+    taxCode: f.taxCode,
+    createdByUserId: f.createdByUserId,
+    salespersonUserId: f.salespersonUserId,
+    note: f.note,
   };
 }
