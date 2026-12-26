@@ -1,11 +1,11 @@
 /**
- * Sales-invoice API calls: EP-057 (sales-invoices contract v1, OpenAPI 1.7.0).
+ * Sales-invoice API calls: EP-057 (OpenAPI 1.7.0) and EP-063 (OpenAPI 1.9.0), sales-invoices contract v1.
  */
 import type { ApiClient } from "@/lib/api/client";
 import { buildQuery } from "@/lib/api/query";
 import type { components } from "@/lib/api/schema";
 import type { SalesInvoiceQuery } from "./filter-state";
-import type { SalesInvoiceListPage } from "./types";
+import type { SalesInvoice, SalesInvoiceListPage } from "./types";
 
 /** One choice of a reference filter: the value sent and the text shown. */
 export interface ReferenceOption {
@@ -31,6 +31,13 @@ export async function listCustomerTagOptions(client: ApiClient): Promise<Referen
     `/api/v1/customer-tags${buildQuery({ limit: 100 })}`,
   );
   return res.items.map((t) => ({ id: t, name: t }));
+}
+
+/** EP-063: cancel a saved invoice and return its stock. 200 returns the invoice with status "cancelled". */
+export function cancelSalesInvoice(client: ApiClient, id: string): Promise<SalesInvoice> {
+  return client.request<SalesInvoice>(`/api/v1/sales-invoices/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
 }
 
 export function listSalesInvoices(

@@ -4,10 +4,11 @@
  * SalesInvoiceListScreen: the invoice list (SCR-029) of one sales channel (ADR-030).
  * EP-057, AC-021-1..26, AC-021-37. The channel arrives as a prop; nothing here names a channel.
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { PageContainer } from "@/components/layout/page-container";
+import { useApiClient } from "@/lib/api/use-api-client";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { RangePagination } from "@/features/suppliers/RangePagination";
@@ -15,10 +16,10 @@ import { FilterDrawer } from "./FilterDrawer";
 import type { FilterableChannelConfig } from "./filter-fields";
 import { defaultFilterState, PAGE_SIZE, toListQuery, type SalesInvoiceFilterState } from "./filter-state";
 import { QuickFilterBar } from "./QuickFilterBar";
-import { listSalesInvoices } from "./sales-invoices-api";
+import { cancelSalesInvoice, listSalesInvoices } from "./sales-invoices-api";
 import { SalesInvoiceTable } from "./SalesInvoiceTable";
 import { toNumber } from "@/lib/format/number";
-import type { SalesInvoiceListPage } from "./types";
+import type { SalesInvoice, SalesInvoiceListPage } from "./types";
 
 export function SalesInvoiceListScreen({ config }: { config: FilterableChannelConfig }) {
   const { labels } = config;
@@ -43,6 +44,16 @@ export function SalesInvoiceListScreen({ config }: { config: FilterableChannelCo
   const { status, data, error, retry } = useApiResource<SalesInvoiceListPage>(
     (client) => listSalesInvoices(client, toListQuery(config, filters, depotId, page)),
     key,
+  );
+
+  // EP-063. A rejection (404, 409, 5xx) goes back to the table, which shows its message in the dialog.
+  const client = useApiClient();
+  const cancelInvoice = useCallback(
+    async (invoice: SalesInvoice) => {
+      await cancelSalesInvoice(client, invoice.id);
+      retry();
+    },
+    [client, retry],
   );
 
   function apply(next: SalesInvoiceFilterState) {
@@ -138,6 +149,7 @@ export function SalesInvoiceListScreen({ config }: { config: FilterableChannelCo
           items={data?.items ?? []}
           error={error}
           onRetry={retry}
+          onCancelInvoice={cancelInvoice}
         />
 
         {status === "success" && data && (

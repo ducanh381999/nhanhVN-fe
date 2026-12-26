@@ -1,19 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Banknote, CreditCard, Ellipsis, FileSearch, Image as ImageIcon, Landmark, Wallet } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
 import { Tag } from "@/components/ui/tag";
 import { ProductImage } from "@/features/product-detail/ProductImage";
+import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import type { ApiError } from "@/lib/api/client";
 import type { SalesChannelConfig } from "./channel";
 import { formatAmount, formatDayMonthTime, formatDiscountPercent } from "./format";
 import { LabelChips } from "./LabelChips";
-import type { SalesInvoice, SalesInvoiceLine } from "./types";
+import { INVOICE_CANCELLED, type SalesInvoice, type SalesInvoiceLine } from "./types";
 import { toNumber } from "@/lib/format/number";
 
 const PAYMENT: Record<string, { label: string; Icon: typeof Banknote }> = {
@@ -28,16 +30,63 @@ const ROW = "h-auto align-top";
 const CELL = "py-2";
 const PAGE_LABEL_LOADING_SUFFIX = " (đang tải)";
 
+const CANCEL_ACTION = "Hủy hóa đơn";
+const CANCELLED_MARK = "Đã hủy";
+const CANCEL_CONFIRM = (n: string) => `Bạn có chắc muốn hủy hóa đơn ${n}? Hàng sẽ được trả lại kho của cửa hàng bán.`;
+
+/** Vietnamese text by status; ApiError.message is the English problem title. */
+function cancelMessage(e: ApiError): string {
+  if (e.status === 409) return "Hóa đơn đã được hủy.";
+  if (e.status === 404) return "Hóa đơn không còn tồn tại.";
+  const trace = e.problem?.traceId;
+  return `Không thể hủy hóa đơn. Vui lòng thử lại.${trace ? ` (Trace: ${trace})` : ""}`;
+}
+
 export interface SalesInvoiceTableProps {
   config: SalesChannelConfig;
   status: "loading" | "success" | "error";
   items: SalesInvoice[];
   error: ApiError | null;
   onRetry: () => void;
+  /**
+   * Cancels one invoice (EP-063); resolves when done, rejects with an ApiError otherwise.
+   * Without it the row menu stays disabled (read-only table).
+   */
+  onCancelInvoice?: (invoice: SalesInvoice) => Promise<void>;
 }
 
-export function SalesInvoiceTable({ config, status, items, error, onRetry }: SalesInvoiceTableProps) {
+export function SalesInvoiceTable({ config, status, items, error, onRetry, onCancelInvoice }: SalesInvoiceTableProps) {
   const { labels, listColumns } = config;
+  const [confirming, setConfirming] = useState<SalesInvoice | null>(null);
+  const [pending, setPending] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  // After a 404 / 409 the list on screen is out of date: reload it when the dialog is closed.
+  const [stale, setStale] = useState(false);
+
+  async function confirmCancel() {
+    if (!confirming || !onCancelInvoice) return;
+    setPending(true);
+    setActionError(null);
+    try {
+      await onCancelInvoice(confirming);
+      setConfirming(null);
+    } catch (e) {
+      const ae = e as ApiError;
+      setActionError(cancelMessage(ae));
+      if (ae.status === 404 || ae.status === 409) setStale(true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function closeDialog() {
+    setConfirming(null);
+    setActionError(null);
+    if (stale) {
+      setStale(false);
+      onRetry();
+    }
+  }
 
   if (status === "error") {
     return (
@@ -69,6 +118,7 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry }: Sal
   const name = loading ? `${labels.tableName}${PAGE_LABEL_LOADING_SUFFIX}` : labels.tableName;
 
   return (
+    <>
     <Table label={name} aria-busy={loading || undefined}>
       <caption className="sr-only">{name}</caption>
       <THead>
@@ -96,16 +146,52 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry }: Sal
           ))}
         </TBody>
       ) : (
-        items.map((invoice) => <InvoiceGroup key={invoice.id} config={config} invoice={invoice} />)
+        items.map((invoice) => (
+          <InvoiceGroup
+            key={invoice.id}
+            config={config}
+            invoice={invoice}
+            onCancel={
+              onCancelInvoice
+                ? () => {
+                    setActionError(null);
+                    setStale(false);
+                    setConfirming(invoice);
+                  }
+                : undefined
+            }
+          />
+        ))
       )}
     </Table>
+    {confirming && (
+      <ConfirmDialog
+        title={CANCEL_ACTION}
+        message={CANCEL_CONFIRM(String(confirming.number))}
+        confirmLabel={CANCEL_ACTION}
+        pending={pending}
+        error={actionError}
+        onCancel={closeDialog}
+        onConfirm={() => void confirmCancel()}
+      />
+    )}
+    </>
   );
 }
 
 /** One invoice: one sub-row per line; invoice-level cells span all of them (BR-066). */
-function InvoiceGroup({ config, invoice }: { config: SalesChannelConfig; invoice: SalesInvoice }) {
+function InvoiceGroup({
+  config,
+  invoice,
+  onCancel,
+}: {
+  config: SalesChannelConfig;
+  invoice: SalesInvoice;
+  onCancel?: () => void;
+}) {
   const span = invoice.lines.length;
   const discount = toNumber(invoice.discountTotal);
+  const cancelled = invoice.status === INVOICE_CANCELLED;
 
   return (
     <TBody>
@@ -123,7 +209,11 @@ function InvoiceGroup({ config, invoice }: { config: SalesChannelConfig; invoice
               {/* ID */}
               <Td rowSpan={span} className={`${CELL} min-w-24 align-top`}>
                 <span className="block font-mono tabular-nums">{String(invoice.number)}</span>
-                {invoice.stockIssued && <Tag label="ĐÃ XUẤT TỒN" variant="primary" className="mt-1" />}
+                {cancelled ? (
+                  <Tag label={CANCELLED_MARK} className="mt-1" />
+                ) : (
+                  invoice.stockIssued && <Tag label="ĐÃ XUẤT TỒN" variant="primary" className="mt-1" />
+                )}
                 <div className="mt-1">
                   <LabelChips labels={invoice.labels} />
                 </div>
@@ -171,18 +261,36 @@ function InvoiceGroup({ config, invoice }: { config: SalesChannelConfig; invoice
               <Td rowSpan={span} className={`${CELL} max-w-64 min-w-40 align-top`}>
                 {invoice.note && <span className="block whitespace-pre-wrap wrap-anywhere">{invoice.note}</span>}
               </Td>
-              {/* Row menu: not supported yet (AC-021-37) */}
+              {/* Row menu: only "Hủy hóa đơn", only for a completed invoice (AC-021-100, -104, -105) */}
               <Td rowSpan={span} className={`${CELL} align-top`}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="px-2"
-                  disabled
-                  title={config.labels.unsupported}
-                  aria-label={`${config.labels.actions} hóa đơn ${String(invoice.number)}`}
-                >
-                  <Ellipsis aria-hidden="true" strokeWidth={1.5} className="size-4" />
-                </Button>
+                {cancelled ? null : onCancel ? (
+                  <Menu
+                    trigger={(props) => (
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="sm"
+                        className="px-2"
+                        aria-label={`${config.labels.actions} hóa đơn ${String(invoice.number)}`}
+                      >
+                        <Ellipsis aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                      </Button>
+                    )}
+                  >
+                    <MenuItem onClick={onCancel}>{CANCEL_ACTION}</MenuItem>
+                  </Menu>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="px-2"
+                    disabled
+                    title={config.labels.unsupported}
+                    aria-label={`${config.labels.actions} hóa đơn ${String(invoice.number)}`}
+                  >
+                    <Ellipsis aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                  </Button>
+                )}
               </Td>
             </>
           )}

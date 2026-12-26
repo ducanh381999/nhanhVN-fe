@@ -13,6 +13,9 @@ export type SalesInvoiceLine = components["schemas"]["SalesInvoiceLineDto"];
 export type SalesInvoice = components["schemas"]["SalesInvoiceDto"];
 export type SalesInvoiceListPage = components["schemas"]["SalesInvoiceListResponse"];
 
+/** `InvoiceStatus` of the contract: completed (order status 60) or cancelled (63). */
+export const INVOICE_CANCELLED = "cancelled";
+
 /** Query of EP-057 used by the list screen (the drawer filters are added with SCR-030). */
 export interface SalesInvoiceListQuery {
   channel: string;
