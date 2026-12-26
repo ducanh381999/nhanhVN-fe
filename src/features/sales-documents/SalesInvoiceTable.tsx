@@ -1,0 +1,247 @@
+"use client";
+
+import React from "react";
+import { Banknote, CreditCard, Ellipsis, FileSearch, Image as ImageIcon, Landmark, Wallet } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
+import { Tag } from "@/components/ui/tag";
+import { ProductImage } from "@/features/product-detail/ProductImage";
+import type { ApiError } from "@/lib/api/client";
+import type { SalesChannelConfig } from "./channel";
+import { formatAmount, formatDayMonthTime, formatDiscountPercent } from "./format";
+import { LabelChips } from "./LabelChips";
+import type { SalesInvoice, SalesInvoiceLine } from "./types";
+import { toNumber } from "@/lib/format/number";
+
+const PAYMENT: Record<string, { label: string; Icon: typeof Banknote }> = {
+  cash: { label: "Tiền mặt", Icon: Banknote },
+  bankTransfer: { label: "Chuyển khoản", Icon: Landmark },
+  card: { label: "Quẹt thẻ", Icon: CreditCard },
+  other: { label: "Khác", Icon: Wallet },
+};
+
+/** Rows have the height of their content: a line can carry a thumbnail and two text lines. */
+const ROW = "h-auto align-top";
+const CELL = "py-2";
+const PAGE_LABEL_LOADING_SUFFIX = " (đang tải)";
+
+export interface SalesInvoiceTableProps {
+  config: SalesChannelConfig;
+  status: "loading" | "success" | "error";
+  items: SalesInvoice[];
+  error: ApiError | null;
+  onRetry: () => void;
+}
+
+export function SalesInvoiceTable({ config, status, items, error, onRetry }: SalesInvoiceTableProps) {
+  const { labels, listColumns } = config;
+
+  if (status === "error") {
+    return (
+      <Alert
+        variant="error"
+        action={
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Thử lại
+          </Button>
+        }
+      >
+        <p>{labels.loadError}</p>
+        {error?.problem?.traceId && (
+          <p className="mt-1 font-mono text-xs text-text-2">Trace: {error.problem.traceId}</p>
+        )}
+      </Alert>
+    );
+  }
+
+  if (status === "success" && items.length === 0) {
+    return (
+      <div className="rounded-card border border-line bg-surface-card">
+        <EmptyState icon={<FileSearch strokeWidth={1.5} className="size-5" />} title={labels.emptyTitle} />
+      </div>
+    );
+  }
+
+  const loading = status === "loading";
+  const name = loading ? `${labels.tableName}${PAGE_LABEL_LOADING_SUFFIX}` : labels.tableName;
+
+  return (
+    <Table label={name} aria-busy={loading || undefined}>
+      <caption className="sr-only">{name}</caption>
+      <THead>
+        <tr className="h-row border-b border-line">
+          {listColumns.map((c) => (
+            <Th key={c.key} numeric={c.numeric} className="whitespace-nowrap">
+              {c.header}
+            </Th>
+          ))}
+          <Th className="w-10">
+            <span className="sr-only">{labels.actions}</span>
+          </Th>
+        </tr>
+      </THead>
+      {loading ? (
+        <TBody>
+          {Array.from({ length: 5 }, (_, i) => (
+            <Tr key={i} className="h-14">
+              {Array.from({ length: listColumns.length + 1 }, (__, j) => (
+                <Td key={j} className={CELL}>
+                  <Skeleton className="h-4 w-full" />
+                </Td>
+              ))}
+            </Tr>
+          ))}
+        </TBody>
+      ) : (
+        items.map((invoice) => <InvoiceGroup key={invoice.id} config={config} invoice={invoice} />)
+      )}
+    </Table>
+  );
+}
+
+/** One invoice: one sub-row per line; invoice-level cells span all of them (BR-066). */
+function InvoiceGroup({ config, invoice }: { config: SalesChannelConfig; invoice: SalesInvoice }) {
+  const span = invoice.lines.length;
+  const discount = toNumber(invoice.discountTotal);
+
+  return (
+    <TBody>
+      {invoice.lines.map((line, index) => (
+        <Tr key={String(line.lineNo)} className={ROW}>
+          {index === 0 && (
+            <>
+              {/* Người tạo */}
+              <Td rowSpan={span} className={`${CELL} min-w-28 align-top`}>
+                <span className="block">{invoice.createdBy.username}</span>
+                <span className="block font-mono text-xs tabular-nums text-text-3">
+                  {formatDayMonthTime(invoice.createdAt)}
+                </span>
+              </Td>
+              {/* ID */}
+              <Td rowSpan={span} className={`${CELL} min-w-24 align-top`}>
+                <span className="block font-mono tabular-nums">{String(invoice.number)}</span>
+                {invoice.stockIssued && <Tag label="ĐÃ XUẤT TỒN" variant="primary" className="mt-1" />}
+                <div className="mt-1">
+                  <LabelChips labels={invoice.labels} />
+                </div>
+              </Td>
+              {/* Khách hàng */}
+              <Td rowSpan={span} className={`${CELL} min-w-36 align-top`}>
+                {invoice.customer && (
+                  <>
+                    <span className="block wrap-anywhere">{invoice.customer.name}</span>
+                    {invoice.customer.phone && (
+                      <span className="block font-mono text-xs tabular-nums text-text-3">
+                        {invoice.customer.phone}
+                      </span>
+                    )}
+                  </>
+                )}
+              </Td>
+            </>
+          )}
+          <LineCells line={line} />
+          {index === 0 && (
+            <>
+              {/* Chiết khấu */}
+              <Td numeric rowSpan={span} className={`${CELL} align-top`}>
+                {discount > 0 && (
+                  <>
+                    <span>{formatAmount(invoice.discountTotal)}</span>
+                    {invoice.discountPercent !== null && (
+                      <span className="block text-xs text-text-3">
+                        ({formatDiscountPercent(invoice.discountPercent)})
+                      </span>
+                    )}
+                  </>
+                )}
+              </Td>
+              {/* Tổng tiền */}
+              <Td numeric rowSpan={span} className={`${CELL} align-top`}>
+                {formatAmount(invoice.totalAmount)}
+              </Td>
+              {/* Thanh toán */}
+              <Td numeric rowSpan={span} className={`${CELL} align-top`}>
+                <PaymentCell method={invoice.paymentMethod} amount={formatAmount(invoice.paidAmount)} />
+              </Td>
+              {/* Ghi chú */}
+              <Td rowSpan={span} className={`${CELL} max-w-64 min-w-40 align-top`}>
+                {invoice.note && <span className="block whitespace-pre-wrap wrap-anywhere">{invoice.note}</span>}
+              </Td>
+              {/* Row menu: not supported yet (AC-021-37) */}
+              <Td rowSpan={span} className={`${CELL} align-top`}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-2"
+                  disabled
+                  title={config.labels.unsupported}
+                  aria-label={`${config.labels.actions} hóa đơn ${String(invoice.number)}`}
+                >
+                  <Ellipsis aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                </Button>
+              </Td>
+            </>
+          )}
+        </Tr>
+      ))}
+    </TBody>
+  );
+}
+
+/** Sản phẩm, Giá bán (with the orange invoice-discount share) and SL of one line. */
+function LineCells({ line }: { line: SalesInvoiceLine }) {
+  const share = toNumber(line.allocatedDiscountAmount);
+  return (
+    <>
+      <Td className={`${CELL} min-w-56`}>
+        <div className="flex items-center gap-3">
+          <ProductImage
+            fileId={line.imageFileId}
+            imageUrl={line.imageUrl}
+            alt=""
+            className="size-10 shrink-0 rounded-control object-cover"
+            placeholder={() => (
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-raised text-text-3"
+              >
+                <ImageIcon strokeWidth={1.5} className="size-5" />
+              </span>
+            )}
+          />
+          <div className="min-w-0">
+            <span className="block wrap-anywhere">{line.productName}</span>
+            <span className="block font-mono text-xs tabular-nums text-text-3">{line.productCode}</span>
+          </div>
+        </div>
+      </Td>
+      <Td numeric className={CELL}>
+        <span>{formatAmount(line.unitPrice)}</span>
+        {share > 0 && (
+          <span className="block text-xs text-warning">
+            <span className="sr-only">Chiết khấu phân bổ: </span>
+            <span>{formatAmount(line.allocatedDiscountAmount)}</span>
+          </span>
+        )}
+      </Td>
+      <Td numeric className={CELL}>
+        {formatAmount(line.quantity)}
+      </Td>
+    </>
+  );
+}
+
+function PaymentCell({ method, amount }: { method: string; amount: string }) {
+  const known = PAYMENT[method] ?? PAYMENT.other;
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      <known.Icon aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0 text-text-2" />
+      <span className="sr-only">{known.label}: </span>
+      <span>{amount}</span>
+    </span>
+  );
+}
