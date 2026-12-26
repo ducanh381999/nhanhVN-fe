@@ -1,34 +1,76 @@
 "use client";
 
 /**
- * PosScreen: the create-invoice screen SCR-031 of one sales channel (ADR-030), shell of T-308:
- * one invoice tab, the store gate, product search and the line grid with Số tồn.
- * AC-021-40..-47, -85, -86, -95. The channel arrives as a prop; nothing here names a channel.
+ * PosScreen: the create-invoice screen SCR-031 of one sales channel (ADR-030). T-308: one invoice
+ * tab, the store gate, product search and the line grid with Số tồn. T-309: editable lines,
+ * discounts, live totals, payment, NV Bán hàng, note, "Lưu (F9)" through EP-058, hotkeys and the leave
+ * confirmation. AC-021-40..-66, -74..-84, -85..-87, -95, -97, -98. The channel arrives as a prop;
+ * nothing here names a channel.
  */
-import React, { useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Alert } from "@/components/ui/alert";
 import { Select } from "@/components/ui/select";
+import { useCurrentUser } from "@/features/auth/useCurrentUser";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
+import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import { useApiClient } from "@/lib/api/use-api-client";
+import { computeInvoice, validateInvoice, type SaveErrors } from "./calc";
 import { LineItemGrid } from "./LineItemGrid";
-import { getStockAvailability, toPosProduct, type SalesProduct } from "./pos-api";
-import { initialInvoice, posReducer, type PosChannelConfig } from "./pos-state";
+import {
+  buildCreateRequest,
+  classifySaveError,
+  createSalesInvoice,
+  getStockAvailability,
+  newRequestId,
+  toPosProduct,
+  type SalesProduct,
+} from "./pos-api";
+import {
+  initialInvoice,
+  isOverStock,
+  posReducer,
+  resolveAmountLabels,
+  type PosAction,
+  type PosChannelConfig,
+} from "./pos-state";
 import { ProductSearchBox } from "./ProductSearchBox";
+import { listUserOptions, type ReferenceOption } from "./sales-invoices-api";
+import { SummaryPanel, type SummaryNotice, type SummaryPanelProps } from "./SummaryPanel";
+import { useLeaveGuard } from "./useLeaveGuard";
+import { usePosHotkeys } from "./usePosHotkeys";
 
 const tabBase =
   "px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const tabOn = "-mb-px border-b-2 border-accent font-medium text-text";
 const tabOff = "text-text-3 disabled:cursor-not-allowed";
 
+type PanelErrors = SummaryPanelProps["errors"];
+
 export function PosScreen({ config }: { config: PosChannelConfig }) {
   const { labels } = config;
+  const text = resolveAmountLabels(labels);
   const client = useApiClient();
+  const { user } = useCurrentUser();
   const { depotId, setDepotId, depots, status: depotsStatus } = useDepotFilter();
   const [invoice, dispatch] = useReducer(posReducer, initialInvoice);
   const [stockRevision, setStockRevision] = useState(0);
+  const [invoiceSeq, setInvoiceSeq] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<SummaryNotice | null>(null);
+  const [panelErrors, setPanelErrors] = useState<PanelErrors>({});
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
+  const [discountDraftInvalid, setDiscountDraftInvalid] = useState(false);
+  const [users, setUsers] = useState<ReferenceOption[]>([]);
+  const [usersFailed, setUsersFailed] = useState(false);
   const storeId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const discountRef = useRef<HTMLInputElement>(null);
+  const paidRef = useRef<HTMLInputElement>(null);
+  const pendingRef = useRef(false);
+  // The id of the current save attempt, kept until a 201/200 or until the content changes (BR-079, AC-021-78).
+  const attemptRef = useRef<{ fingerprint: string; requestId: string } | null>(null);
 
   // The stock effect reads the lines as they are when the store changes, not as a dependency.
   const linesRef = useRef(invoice.lines);
@@ -36,7 +78,7 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
     linesRef.current = invoice.lines;
   });
 
-  // Store change (or retry): every line gets its Số tồn of the new store (AC-021-86).
+  // Store change (or retry, or a stock refusal): every line gets its Số tồn of the store (AC-021-86).
   useEffect(() => {
     const ids = linesRef.current.map((l) => l.productId);
     if (!depotId || ids.length === 0) return;
@@ -54,20 +96,135 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
     };
   }, [client, depotId, stockRevision]);
 
-  // F3 opens the search (the browser's own find is suppressed on this screen).
+  // EP-061: NV Bán hàng options. A failure leaves the signed-in user as the one option.
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "F3") return;
-      e.preventDefault();
-      searchRef.current?.focus();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    let cancelled = false;
+    listUserOptions(client)
+      .then((items) => {
+        if (!cancelled) setUsers(items);
+      })
+      .catch(() => {
+        if (!cancelled) setUsersFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
+  // The signed-in user is the default NV Bán hàng until the user picks another (AC-021-74).
+  const view = useMemo(
+    () => ({ ...invoice, salespersonUserId: invoice.salespersonUserId ?? user?.id ?? null }),
+    [invoice, user],
+  );
+  const userOptions = useMemo(() => {
+    const list = users.map((u) => ({ id: u.id, name: u.name }));
+    if (user && !list.some((u) => u.id === user.id)) list.unshift({ id: user.id, name: user.username });
+    return list;
+  }, [users, user]);
+
+  const calc = useMemo(
+    () =>
+      computeInvoice(
+        invoice.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, discount: l.discount ?? null })),
+        invoice.invoiceDiscount,
+      ),
+    [invoice.lines, invoice.invoiceDiscount],
+  );
+
+  /** A user edit: it also clears the field errors of the last save. */
+  const send = useCallback((action: PosAction) => {
+    setPanelErrors({});
+    setLineErrors({});
+    dispatch(action);
   }, []);
 
   const pick = useCallback(
-    (p: SalesProduct) => dispatch({ type: "addProduct", product: toPosProduct(p, config.priceField) }),
-    [config.priceField],
+    (p: SalesProduct) => {
+      setNotice((n) => (n?.kind === "success" ? null : n));
+      send({ type: "addProduct", product: toPosProduct(p, config.priceField) });
+    },
+    [config.priceField, send],
+  );
+
+  // Lưu is off while a save runs, with no store, while any Số tồn is not known and with a line above it
+  // (BR-083); an empty invoice stays pressable so that it can say why nothing is saved (AC-021-75).
+  const stockUnknown = invoice.lines.some((l) => l.stock.status !== "known");
+  const overStock = invoice.lines.some(isOverStock);
+  let saveHint: string | null = null;
+  if (!depotId) saveHint = text.noStore;
+  else if (stockUnknown) saveHint = text.stockUnknown;
+  else if (overStock) saveHint = labels.stockOver;
+  const saveDisabled = pending || saveHint !== null || discountDraftInvalid;
+
+  const save = async () => {
+    if (pendingRef.current || saveDisabled || !depotId) return;
+    setNotice(null);
+    setLineErrors({});
+    const errors = validateInvoice(view, calc);
+    if (Object.keys(errors).length > 0) {
+      setPanelErrors(panelTexts(errors, text.errors));
+      return;
+    }
+    setPanelErrors({});
+
+    const body = buildCreateRequest(view, calc, depotId, config.channel);
+    const fingerprint = JSON.stringify(body);
+    if (attemptRef.current?.fingerprint !== fingerprint) {
+      attemptRef.current = { fingerprint, requestId: newRequestId() };
+    }
+    const requestId = attemptRef.current.requestId;
+
+    pendingRef.current = true;
+    setPending(true);
+    try {
+      const saved = await createSalesInvoice(client, { requestId, ...body });
+      attemptRef.current = null;
+      dispatch({ type: "newInvoice" });
+      setInvoiceSeq((n) => n + 1);
+      setDiscountDraftInvalid(false);
+      setNotice({ kind: "success", message: text.saved.replace("{number}", String(saved.number)) });
+    } catch (err) {
+      const failure = classifySaveError(err);
+      // Every failure keeps the entered data (AC-021-77).
+      if (failure.kind === "validation") {
+        const mapped = mapFieldErrors(failure.fields, invoice.lines.map((l) => l.productId));
+        setPanelErrors(mapped.panel);
+        setLineErrors(mapped.lines);
+        setNotice({ kind: "error", message: text.saveFailed });
+      } else if (failure.kind === "stock") {
+        dispatch({ type: "stockRefused", items: failure.items });
+        setStockRevision((n) => n + 1);
+        setNotice({ kind: "error", message: failure.detail || text.saveFailed, retry: "stock" });
+      } else if (failure.kind === "mismatch") {
+        setNotice({ kind: "error", message: failure.detail || text.errors.totalMismatch });
+      } else if (failure.kind === "network") {
+        setNotice({ kind: "error", message: text.networkFailed, retry: "save" });
+      } else {
+        setNotice({ kind: "error", message: text.saveFailed, retry: "save" });
+      }
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  };
+
+  const fillPaid = () => send({ type: "setCustomerPaid", amount: calc.totalAmount });
+
+  const leave = useLeaveGuard(invoice.lines.length > 0);
+  usePosHotkeys(
+    {
+      onSearch: () => searchRef.current?.focus(),
+      // F4 targets the customer phone of T-310; until that field attaches `phoneRef` it does nothing.
+      onPhone: () => phoneRef.current?.focus(),
+      onDiscount: () => discountRef.current?.focus(),
+      onPaid: () => {
+        fillPaid();
+        paidRef.current?.focus();
+        paidRef.current?.select();
+      },
+      onSave: () => void save(),
+    },
+    leave.pending === null,
   );
 
   const storeOptions = depots.map((d) => ({ value: d.id, label: d.name }));
@@ -111,42 +268,115 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
           labels={labels}
           lines={invoice.lines}
           storeSelected={depotId !== null}
+          calc={calc}
+          lineErrors={lineErrors}
+          onEditLine={(productId, patch) => send({ type: "editLine", productId, patch })}
           onToggleSelected={(productId, selected) => dispatch({ type: "toggleSelected", productId, selected })}
-          onRemoveSelected={() => dispatch({ type: "removeSelected" })}
+          onRemoveSelected={() => send({ type: "removeSelected" })}
           onRetryStock={() => setStockRevision((n) => n + 1)}
         />
 
-        <div className="flex flex-col gap-2">
-          <div role="tablist" aria-label={labels.customerTab} className="flex gap-1 border-b border-line">
-            <button
-              type="button"
-              role="tab"
-              id="pos-customer-tab"
-              aria-selected="true"
-              aria-controls="pos-customer-panel"
-              className={`${tabBase} ${tabOn}`}
-            >
-              {labels.customerTab}
-            </button>
-            {labels.disabledTabs.map((name) => (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="flex flex-col gap-2">
+            <div role="tablist" aria-label={labels.customerTab} className="flex gap-1 border-b border-line">
               <button
-                key={name}
                 type="button"
                 role="tab"
-                aria-selected="false"
-                disabled
-                title={labels.unsupported}
-                className={`${tabBase} ${tabOff}`}
+                id="pos-customer-tab"
+                aria-selected="true"
+                aria-controls="pos-customer-panel"
+                className={`${tabBase} ${tabOn}`}
               >
-                {name}
+                {labels.customerTab}
               </button>
-            ))}
+              {labels.disabledTabs.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  disabled
+                  title={labels.unsupported}
+                  className={`${tabBase} ${tabOff}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div id="pos-customer-panel" role="tabpanel" aria-labelledby="pos-customer-tab" className="py-2 text-sm text-text-2">
+              {labels.customerTabHint}
+            </div>
           </div>
-          <div id="pos-customer-panel" role="tabpanel" aria-labelledby="pos-customer-tab" className="py-2 text-sm text-text-2">
-            {labels.customerTabHint}
-          </div>
+
+          <SummaryPanel
+            labels={labels}
+            invoice={view}
+            calc={calc}
+            users={userOptions}
+            usersFailed={usersFailed}
+            errors={panelErrors}
+            pending={pending}
+            saveDisabled={saveDisabled}
+            saveHint={saveHint}
+            notice={notice}
+            resetKey={invoiceSeq}
+            discountRef={discountRef}
+            paidRef={paidRef}
+            onDiscount={(discount) => send({ type: "setInvoiceDiscount", discount })}
+            onDiscountDraftInvalid={setDiscountDraftInvalid}
+            onMethod={(method) => send({ type: "setPaymentMethod", method })}
+            onPaid={(amount) => send({ type: "setCustomerPaid", amount })}
+            onFillPaid={fillPaid}
+            onNote={(note) => send({ type: "setNote", note })}
+            onSalesperson={(userId) => send({ type: "setSalesperson", userId })}
+            onSave={() => void save()}
+            onRetry={(kind) => (kind === "stock" ? setStockRevision((n) => n + 1) : void save())}
+          />
         </div>
       </div>
+
+      {leave.pending !== null && (
+        <ConfirmDialog
+          title={text.leave.title}
+          message={text.leave.message}
+          confirmLabel={text.leave.confirm}
+          onConfirm={leave.confirm}
+          onCancel={leave.cancel}
+        />
+      )}
     </PageContainer>
   );
+}
+
+/** Client check codes as the texts shown under the fields. */
+function panelTexts(errors: SaveErrors, t: ReturnType<typeof resolveAmountLabels>["errors"]): PanelErrors {
+  const out: PanelErrors = {};
+  if (errors.lines) out.lines = t[errors.lines];
+  if (errors.salespersonUserId) out.salespersonUserId = t[errors.salespersonUserId];
+  if (errors.note) out.note = t[errors.note];
+  if (errors.customerPaid) out.customerPaid = t[errors.customerPaid];
+  if (errors.invoiceDiscount) out.invoiceDiscount = t[errors.invoiceDiscount];
+  const amount = errors.amount ?? errors.lineDiscount;
+  if (amount) out.amount = t[amount];
+  return out;
+}
+
+/** 400 field errors by camelCase path (EP-058) to the panel fields and to the lines. */
+function mapFieldErrors(fields: Record<string, string>, productIds: string[]) {
+  const panel: PanelErrors = {};
+  const lines: Record<string, string> = {};
+  for (const [path, message] of Object.entries(fields)) {
+    const line = /^lines\[(\d+)\]/.exec(path);
+    if (line) {
+      const id = productIds[Number(line[1])];
+      if (id && !lines[id]) lines[id] = message;
+    } else if (path === "customerPaid" || path === "note" || path === "salespersonUserId" || path === "lines") {
+      panel[path] ??= message;
+    } else if (path.startsWith("invoiceDiscount")) {
+      panel.invoiceDiscount ??= message;
+    } else {
+      panel.amount ??= message;
+    }
+  }
+  return { panel, lines };
 }

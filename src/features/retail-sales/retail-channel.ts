@@ -38,6 +38,7 @@ export const RETAIL_FILTER_FIELDS: FilterFieldSchema[] = [
 /** Wording and price field of the create screen SCR-031 (T-308). Giá bán lẻ = `sellPrice` (BR-070). */
 export const RETAIL_POS_CHANNEL: PosChannelConfig = {
   priceField: "sellPrice",
+  channel: "retail",
   labels: {
     title: "Bán lẻ",
     invoiceTab: "Hóa đơn",

@@ -4,6 +4,7 @@
  * invoices) extend `PosInvoice` and `PosAction`; they do not change what is here.
  */
 import { toNumber } from "@/lib/format/number";
+import type { Discount } from "./calc";
 
 /** Everything channel-specific the point-of-sale screen shows (ADR-030 D-1). */
 export interface PosLabels {
@@ -45,13 +46,139 @@ export interface PosLabels {
     goodsAmount: string;
     lineAmount: string;
   };
+  /** Wording of amounts, payment, save and the leave guard (T-309); gaps use `DEFAULT_AMOUNT_LABELS`. */
+  amounts?: PartialAmountLabels;
+}
+
+/** Text of the amounts, payment, save and leave-guard parts of SCR-031 (T-309). */
+export interface PosAmountLabels {
+  columns: { discount: string; pay: string };
+  editPrice: string;
+  editQuantity: string;
+  editDiscount: string;
+  discountTypeLabel: string;
+  percentSign: string;
+  amountSign: string;
+  vatNone: string;
+  salesperson: string;
+  salespersonPlaceholder: string;
+  usersError: string;
+  subtotal: string;
+  invoiceDiscount: string;
+  coupon: string;
+  total: string;
+  paid: string;
+  fillPaid: string;
+  change: string;
+  paymentGroup: string;
+  payment: { cash: string; bankTransfer: string; card: string; other: string };
+  note: string;
+  save: string;
+  saving: string;
+  /** `{number}` is replaced by the invoice number. */
+  saved: string;
+  saveFailed: string;
+  networkFailed: string;
+  stockUnknown: string;
+  noStore: string;
+  retry: string;
+  recheckStock: string;
+  errors: {
+    price: string;
+    quantity: string;
+    discountAmount: string;
+    discountPercent: string;
+    noLines: string;
+    noSalesperson: string;
+    noteTooLong: string;
+    paidShort: string;
+    paidExact: string;
+    tooLarge: string;
+    discountOver: string;
+    totalMismatch: string;
+  };
+  leave: { title: string; message: string; confirm: string };
+}
+
+export type PartialAmountLabels = {
+  [K in keyof PosAmountLabels]?: PosAmountLabels[K] extends string ? string : Partial<PosAmountLabels[K]>;
+};
+
+export const DEFAULT_AMOUNT_LABELS: PosAmountLabels = {
+  columns: { discount: "Chiết khấu", pay: "Thanh toán" },
+  editPrice: "Giá bán",
+  editQuantity: "Số lượng",
+  editDiscount: "Chiết khấu dòng",
+  discountTypeLabel: "Loại chiết khấu",
+  percentSign: "%",
+  amountSign: "đ",
+  vatNone: "—",
+  salesperson: "NV Bán hàng",
+  salespersonPlaceholder: "Chọn NV Bán hàng",
+  usersError: "Không tải được danh sách nhân viên.",
+  subtotal: "Tổng tiền",
+  invoiceDiscount: "Chiết khấu (F6)",
+  coupon: "Coupon",
+  total: "Tổng thanh toán",
+  paid: "Khách thanh toán (F8)",
+  fillPaid: "Điền đủ Tổng thanh toán",
+  change: "Tiền thừa",
+  paymentGroup: "Hình thức thanh toán",
+  payment: { cash: "Tiền mặt", bankTransfer: "Chuyển khoản", card: "Quẹt thẻ", other: "Khác" },
+  note: "Ghi chú",
+  save: "Lưu (F9)",
+  saving: "Đang lưu",
+  saved: "Đã lưu hóa đơn số {number}.",
+  saveFailed: "Không lưu được hóa đơn. Dữ liệu đã nhập được giữ lại.",
+  networkFailed: "Không thể kết nối đến máy chủ. Dữ liệu đã nhập được giữ lại.",
+  stockUnknown: "Đang kiểm tra số tồn, chưa thể lưu.",
+  noStore: "Chọn cửa hàng bán trước khi lưu.",
+  retry: "Thử lại",
+  recheckStock: "Kiểm tra lại số tồn",
+  errors: {
+    price: "Giá bán phải là số nguyên không âm.",
+    quantity: "Số lượng phải là số nguyên từ 1 đến 999.999.",
+    discountAmount: "Chiết khấu phải là số nguyên từ 0 đến số tiền áp dụng.",
+    discountPercent: "Chiết khấu phải từ 0 đến 100%, tối đa 2 chữ số thập phân.",
+    noLines: "Hóa đơn chưa có sản phẩm",
+    noSalesperson: "Chọn NV Bán hàng.",
+    noteTooLong: "Ghi chú tối đa 500 ký tự.",
+    paidShort: "Khách thanh toán chưa đủ",
+    paidExact: "Khách thanh toán phải bằng Tổng thanh toán.",
+    tooLarge: "Số tiền quá lớn.",
+    discountOver: "Chiết khấu vượt số tiền áp dụng.",
+    totalMismatch: "Tổng tiền đã thay đổi, vui lòng kiểm tra lại.",
+  },
+  leave: {
+    title: "Rời khỏi hóa đơn?",
+    message: "Hóa đơn chưa lưu sẽ bị bỏ.",
+    confirm: "Rời đi",
+  },
+};
+
+/** Channel wording over the defaults, one level deep. */
+export function resolveAmountLabels(labels: PosLabels): PosAmountLabels {
+  const d = DEFAULT_AMOUNT_LABELS;
+  const o = (labels.amounts ?? {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(d) as (keyof PosAmountLabels)[]) {
+    const base = d[key];
+    const over = o[key];
+    out[key] =
+      typeof base === "string" ? ((over as string | undefined) ?? base) : { ...base, ...((over as object) ?? {}) };
+  }
+  return out as unknown as PosAmountLabels;
 }
 
 export interface PosChannelConfig {
   /** Product price field this channel sells at. */
   priceField: "sellPrice";
+  /** The sales channel value sent on save (contract `SalesChannel`); the channel setting supplies it. */
+  channel?: string;
   labels: PosLabels;
 }
+
+export type PaymentMethod = "cash" | "bankTransfer" | "card" | "other";
 
 /** Số tồn of a line (BR-082). `error` also covers a product the stock call did not return. */
 export type StockState =
@@ -73,11 +200,24 @@ export interface PosLine {
   stock: StockState;
   /** Ticked for deletion. */
   selected: boolean;
+  /** Line Chiết khấu (BR-072); absent or `null` = none. */
+  discount?: Discount | null;
 }
 
 export interface PosInvoice {
   lines: PosLine[];
+  /** Invoice Chiết khấu (F6, BR-073). */
+  invoiceDiscount: Discount | null;
+  paymentMethod: PaymentMethod;
+  /** Khách thanh toán; `null` = empty field. */
+  customerPaid: number | null;
+  note: string;
+  /** NV Bán hàng (BR-077); `null` until the signed-in user is known. */
+  salespersonUserId: string | null;
 }
+
+/** The fields of a line the user may edit (AC-021-48..-53). */
+export type LinePatch = Partial<Pick<PosLine, "unitPrice" | "vatRate" | "quantity" | "discount">>;
 
 /** What the search gives for one product, already read as numbers (the API may send digit strings). */
 export interface PosProductInput {
@@ -105,9 +245,26 @@ export type PosAction =
   | { type: "stockLoading" }
   /** EP-060 answered: a line whose product is missing from `items` becomes `error`. */
   | { type: "stockLoaded"; items: StockUpdate[] }
-  | { type: "stockFailed" };
+  | { type: "stockFailed" }
+  /** An EP-058 refusal named these products: show the stock the server saw (EP-060 refreshes it next). */
+  | { type: "stockRefused"; items: { productId: string; available: number }[] }
+  | { type: "editLine"; productId: string; patch: LinePatch }
+  | { type: "setInvoiceDiscount"; discount: Discount | null }
+  | { type: "setPaymentMethod"; method: PaymentMethod }
+  | { type: "setCustomerPaid"; amount: number | null }
+  | { type: "setNote"; note: string }
+  | { type: "setSalesperson"; userId: string | null }
+  /** After a save: a new empty invoice that keeps the salesperson. */
+  | { type: "newInvoice" };
 
-export const initialInvoice: PosInvoice = { lines: [] };
+export const initialInvoice: PosInvoice = {
+  lines: [],
+  invoiceDiscount: null,
+  paymentMethod: "cash",
+  customerPaid: null,
+  note: "",
+  salespersonUserId: null,
+};
 
 export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
   switch (action.type) {
@@ -163,6 +320,33 @@ export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
     }
     case "stockFailed":
       return { ...state, lines: state.lines.map((l) => ({ ...l, stock: { status: "error" } })) };
+    case "stockRefused": {
+      const byId = new Map(action.items.map((i) => [i.productId, i.available]));
+      return {
+        ...state,
+        lines: state.lines.map((l) => {
+          const available = byId.get(l.productId);
+          return available === undefined ? l : { ...l, stock: { status: "known", tracked: true, available } };
+        }),
+      };
+    }
+    case "editLine":
+      return {
+        ...state,
+        lines: state.lines.map((l) => (l.productId === action.productId ? { ...l, ...action.patch } : l)),
+      };
+    case "setInvoiceDiscount":
+      return { ...state, invoiceDiscount: action.discount };
+    case "setPaymentMethod":
+      return { ...state, paymentMethod: action.method };
+    case "setCustomerPaid":
+      return { ...state, customerPaid: action.amount };
+    case "setNote":
+      return { ...state, note: action.note };
+    case "setSalesperson":
+      return { ...state, salespersonUserId: action.userId };
+    case "newInvoice":
+      return { ...initialInvoice, salespersonUserId: state.salespersonUserId };
   }
 }
 
@@ -172,7 +356,7 @@ export function isOverStock(line: PosLine): boolean {
   return s.status === "known" && s.tracked && s.available !== null && line.quantity > s.available;
 }
 
-/** Tiền hàng = price x quantity. Discounts come with T-309, so Thành tiền equals it for now. */
+/** Tiền hàng = price x quantity (the amounts with discounts come from `calc.ts`). */
 export function goodsAmount(line: PosLine): number {
   return line.unitPrice * line.quantity;
 }

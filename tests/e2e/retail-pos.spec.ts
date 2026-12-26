@@ -6,8 +6,9 @@ import { expectNoHorizontalScroll } from "./support/layout";
  * POS screen SCR-031 browser checks (T-308, REQ-021 AC-021-40..47, -85, -86, -95). Route
  * "/sales/stores/retail/new". EP-012, EP-059 and EP-060 are answered from typed data below, with the
  * Số tồn of the product 10 in Tây Sơn and 4 in Cầu Giấy. Run it when the stack is up; without a
- * logged-in session the heading check fails with "Blocked". T-309 and T-310 add their own tests to
- * this file.
+ * logged-in session the heading check fails with "Blocked". T-309 (amounts, save, F8/F9; EP-006,
+ * EP-058 and EP-061 stubbed) and T-310 add their own tests to this file. The save test needs the
+ * channel value in the retail setting file (see the T-309 report).
  */
 const ROUTE = "/sales/stores/retail/new";
 const TAY_SON = "0193b8a4-0000-7000-8000-000000000001";
@@ -116,6 +117,105 @@ async function pickWatch(page: Page): Promise<void> {
   await page.getByRole("combobox", { name: "(F3) Tìm sản phẩm" }).fill("val");
   await page.getByRole("option", { name: /Valentino Uomo/ }).click();
 }
+
+const ME = "0193a000-0000-7000-8000-000000000001";
+
+/** EP-006, EP-061 and EP-058 for the save test (T-309); the posted body is kept for the checks. */
+async function stubSaveApi(page: Page, posted: Record<string, unknown>[]): Promise<void> {
+  await page.route(/\/api\/v1\/users\/me(\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    await fulfillJson(route, { id: ME, username: "nghia", role: "admin" });
+  });
+  await page.route(/\/api\/v1\/users(\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    await fulfillJson(route, { items: [{ id: ME, username: "nghia" }] });
+  });
+  await page.route(/\/api\/v1\/sales-invoices(\?|$)/, async (route) => {
+    const request = route.request();
+    const origin = request.headers()["origin"];
+    const cors: Record<string, string> = origin ? { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" } : {};
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({
+        status: 204,
+        headers: {
+          ...cors,
+          "access-control-allow-headers": request.headers()["access-control-request-headers"] ?? "authorization, content-type",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+        },
+      });
+      return;
+    }
+    posted.push(request.postDataJSON() as Record<string, unknown>);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      headers: cors,
+      body: JSON.stringify({
+        id: "0194a0c0-0000-7000-8000-000000002609",
+        number: 2610,
+        channel: "retail",
+        status: "completed",
+        depotId: TAY_SON,
+        depotName: "Tây Sơn",
+        createdAt: "2026-12-26T03:00:00.000Z",
+        createdBy: { id: ME, username: "nghia" },
+        salesperson: { id: ME, username: "nghia" },
+        customer: null,
+        labels: [],
+        stockIssued: true,
+        goodsAmount: 675000,
+        lineDiscountTotal: 75000,
+        invoiceDiscountAmount: 0,
+        discountTotal: 75000,
+        discountPercent: 10,
+        totalAmount: 675000,
+        paymentMethod: "cash",
+        paidAmount: 675000,
+        note: null,
+        cancelledAt: null,
+        lines: [],
+      }),
+    });
+  });
+}
+
+test.describe("retail POS amounts and save with stubbed data (T-309)", () => {
+  test("edits a line, saves with F9 and opens a new empty invoice (AC-021-48..-61, -76, -78, -82)", async ({ page }) => {
+    const posted: Record<string, unknown>[] = [];
+    await stubApi(page);
+    await stubSaveApi(page, posted);
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await pickWatch(page);
+
+    // 10% line discount: 750.000 less 75.000.
+    await page.getByRole("button", { name: /^Chiết khấu dòng SP00011/ }).click();
+    await page.getByRole("combobox", { name: "Loại chiết khấu SP00011" }).selectOption({ label: "%" });
+    await page.getByRole("textbox", { name: "Chiết khấu dòng SP00011" }).fill("10");
+    await page.keyboard.press("Enter");
+    const row = page.getByRole("row", { name: /SP00011/ });
+    await expect(row.getByRole("cell").nth(7)).toContainText("675.000");
+    await expect(page.getByText("Tổng thanh toán", { exact: true }).locator("xpath=following-sibling::dd")).toContainText("675.000");
+
+    // F8 fills Khách thanh toán with the total and focuses it; F9 saves.
+    await page.keyboard.press("F8");
+    await expect(page.getByLabel("Khách thanh toán (F8)")).toHaveValue("675.000");
+    await page.keyboard.press("F9");
+    await expect(page.getByText("Đã lưu hóa đơn số 2610.")).toBeVisible();
+    await expect(page.getByText("Chưa có sản phẩm")).toBeVisible();
+
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({
+      channel: "retail",
+      depotId: TAY_SON,
+      salespersonUserId: ME,
+      paymentMethod: "cash",
+      customerPaid: 675000,
+      expectedTotalAmount: 675000,
+    });
+    expect(String(posted[0].requestId)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
 
 test.describe("retail POS shell with stubbed data (T-308)", () => {
   test.beforeEach(async ({ page }) => {
