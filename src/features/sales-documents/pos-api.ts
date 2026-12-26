@@ -58,7 +58,7 @@ export function buildCreateRequest(
     // No channel in the setting: the field is left out and the server answers 400 `errors.channel`.
     channel,
     depotId,
-    customerId: null,
+    customerId: invoice.customer.loaded?.id ?? null,
     salespersonUserId: invoice.salespersonUserId,
     paymentMethod: invoice.paymentMethod,
     customerPaid: effectivePaid(invoice, calc.totalAmount),

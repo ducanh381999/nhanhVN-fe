@@ -4,6 +4,7 @@
  * invoices) extend `PosInvoice` and `PosAction`; they do not change what is here.
  */
 import { toNumber } from "@/lib/format/number";
+import type { CustomerDetail } from "@/features/customers/types";
 import type { Discount } from "./calc";
 
 /** Everything channel-specific the point-of-sale screen shows (ADR-030 D-1). */
@@ -175,6 +176,8 @@ export interface PosChannelConfig {
   priceField: "sellPrice";
   /** The sales channel value sent on save (contract `SalesChannel`); the channel setting supplies it. */
   channel?: string;
+  /** Type of a customer created on this screen (customers-api `CustomerType`); defaults to the channel value. */
+  customerType?: string;
   labels: PosLabels;
 }
 
@@ -214,6 +217,47 @@ export interface PosInvoice {
   note: string;
   /** NV Bán hàng (BR-077); `null` until the signed-in user is known. */
   salespersonUserId: string | null;
+  /** The customer tab (T-310, BR-076). */
+  customer: CustomerSlice;
+}
+
+/** What the cashier typed for a new customer; text as typed, trimmed when sent. */
+export interface CustomerDraft {
+  phone: string;
+  name: string;
+  cardCode: string;
+  groupId: string;
+  email: string;
+  address: string;
+  facebook: string;
+  note: string;
+  /** Comma-separated Nhãn. */
+  tags: string;
+}
+
+export const EMPTY_CUSTOMER_DRAFT: CustomerDraft = {
+  phone: "",
+  name: "",
+  cardCode: "",
+  groupId: "",
+  email: "",
+  address: "",
+  facebook: "",
+  note: "",
+  tags: "",
+};
+
+/** The customer attached to an invoice: the typed draft, and the loaded customer once one is attached (read-only). */
+export interface CustomerSlice {
+  draft: CustomerDraft;
+  loaded: CustomerDetail | null;
+}
+
+export const EMPTY_CUSTOMER_SLICE: CustomerSlice = { draft: EMPTY_CUSTOMER_DRAFT, loaded: null };
+
+/** Typed customer data that is neither loaded nor saved blocks Lưu (AC-021-72). */
+export function hasUnsavedCustomer(c: CustomerSlice): boolean {
+  return c.loaded === null && Object.values(c.draft).some((v) => v.trim() !== "");
 }
 
 /** The fields of a line the user may edit (AC-021-48..-53). */
@@ -254,6 +298,11 @@ export type PosAction =
   | { type: "setCustomerPaid"; amount: number | null }
   | { type: "setNote"; note: string }
   | { type: "setSalesperson"; userId: string | null }
+  | { type: "setCustomerField"; field: keyof CustomerDraft; value: string }
+  /** EP-021 answered, or EP-020 saved the typed customer: the customer is attached and read-only. */
+  | { type: "customerLoaded"; customer: CustomerDetail }
+  /** Clear button: back to a walk-in sale. */
+  | { type: "clearCustomer" }
   /** After a save: a new empty invoice that keeps the salesperson. */
   | { type: "newInvoice" };
 
@@ -264,6 +313,7 @@ export const initialInvoice: PosInvoice = {
   customerPaid: null,
   note: "",
   salespersonUserId: null,
+  customer: EMPTY_CUSTOMER_SLICE,
 };
 
 export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
@@ -345,6 +395,15 @@ export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
       return { ...state, note: action.note };
     case "setSalesperson":
       return { ...state, salespersonUserId: action.userId };
+    case "setCustomerField":
+      return {
+        ...state,
+        customer: { ...state.customer, draft: { ...state.customer.draft, [action.field]: action.value } },
+      };
+    case "customerLoaded":
+      return { ...state, customer: { draft: EMPTY_CUSTOMER_DRAFT, loaded: action.customer } };
+    case "clearCustomer":
+      return { ...state, customer: EMPTY_CUSTOMER_SLICE };
     case "newInvoice":
       return { ...initialInvoice, salespersonUserId: state.salespersonUserId };
   }

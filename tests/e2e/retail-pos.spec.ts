@@ -217,6 +217,79 @@ test.describe("retail POS amounts and save with stubbed data (T-309)", () => {
   });
 });
 
+const CUSTOMER_ID = "0193c1a0-7c1e-7a2b-9f00-1c2d3e4f5a6b";
+
+/** EP-019 (phone filter), EP-021, EP-023 for the customer tab (T-310). */
+async function stubCustomerApi(page: Page): Promise<void> {
+  await page.route(/\/api\/v1\/customer-groups(\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    await fulfillJson(route, { items: [] });
+  });
+  await page.route(/\/api\/v1\/customers(\/|\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith(CUSTOMER_ID)) {
+      await fulfillJson(route, {
+        id: CUSTOMER_ID,
+        code: "KH00001",
+        name: "Nguyễn Thị Lan",
+        phone: "0981615863",
+        type: "retail",
+        level: "Bạc",
+        groupId: null,
+        groupName: null,
+        cardCode: null,
+        email: null,
+        address: null,
+        facebook: null,
+        note: null,
+        tags: [],
+      });
+      return;
+    }
+    await fulfillJson(route, {
+      items: [{ id: CUSTOMER_ID, code: "KH00001", name: "Nguyễn Thị Lan", phone: url.searchParams.get("phone") }],
+      page: 1,
+      pageSize: 5,
+      totalCount: 1,
+    });
+  });
+}
+
+test.describe("retail POS customer tab with stubbed data (T-310)", () => {
+  test("loads a customer by phone, links the invoice, and blocks Lưu for unsaved data (AC-021-67..-73)", async ({ page }) => {
+    const posted: Record<string, unknown>[] = [];
+    await stubApi(page);
+    await stubSaveApi(page, posted);
+    await stubCustomerApi(page);
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await pickWatch(page);
+    await page.keyboard.press("F8");
+
+    // F4 focuses the phone; an invalid phone shows an error on blur.
+    await page.keyboard.press("F4");
+    await expect(page.getByLabel("Số điện thoại (F4)")).toBeFocused();
+    await page.keyboard.type("12345");
+    await page.keyboard.press("Tab");
+    await expect(page.getByText("Số điện thoại phải là 10 chữ số bắt đầu bằng 0.")).toBeVisible();
+
+    // Typed data that is not saved blocks Lưu.
+    await page.getByLabel("Họ và tên").fill("Nam");
+    await page.keyboard.press("F9");
+    await expect(page.getByText("Hãy lưu khách hàng hoặc xóa thông tin khách hàng")).toBeVisible();
+    expect(posted).toHaveLength(0);
+
+    // A known phone loads the customer; the invoice then carries its id.
+    await page.getByLabel("Số điện thoại (F4)").fill("0981615863");
+    await expect(page.getByText("Nguyễn Thị Lan")).toBeVisible();
+    await expect(page.getByLabel("Nguồn khách hàng")).toBeDisabled();
+    await page.keyboard.press("F9");
+    await expect(page.getByText("Đã lưu hóa đơn số 2610.")).toBeVisible();
+    expect(posted[0]).toMatchObject({ customerId: CUSTOMER_ID });
+  });
+});
+
 test.describe("retail POS shell with stubbed data (T-308)", () => {
   test.beforeEach(async ({ page }) => {
     await stubApi(page);

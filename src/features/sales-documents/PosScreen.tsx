@@ -16,6 +16,7 @@ import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import { useApiClient } from "@/lib/api/use-api-client";
 import { computeInvoice, validateInvoice, type SaveErrors } from "./calc";
+import { CustomerQuickPanel } from "./CustomerQuickPanel";
 import { LineItemGrid } from "./LineItemGrid";
 import {
   buildCreateRequest,
@@ -27,6 +28,7 @@ import {
   type SalesProduct,
 } from "./pos-api";
 import {
+  hasUnsavedCustomer,
   initialInvoice,
   isOverStock,
   posReducer,
@@ -46,6 +48,9 @@ const tabOn = "-mb-px border-b-2 border-accent font-medium text-text";
 const tabOff = "text-text-3 disabled:cursor-not-allowed";
 
 type PanelErrors = SummaryPanelProps["errors"];
+
+/** AC-021-72: shown when Lưu is pressed with customer data that is neither loaded nor saved. */
+const CUSTOMER_UNSAVED = "Hãy lưu khách hàng hoặc xóa thông tin khách hàng";
 
 export function PosScreen({ config }: { config: PosChannelConfig }) {
   const { labels } = config;
@@ -160,6 +165,12 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
     if (pendingRef.current || saveDisabled || !depotId) return;
     setNotice(null);
     setLineErrors({});
+    // Typed customer data that is neither loaded nor saved: nothing is stored (AC-021-72).
+    if (hasUnsavedCustomer(invoice.customer)) {
+      setNotice({ kind: "error", message: CUSTOMER_UNSAVED });
+      phoneRef.current?.focus();
+      return;
+    }
     const errors = validateInvoice(view, calc);
     if (Object.keys(errors).length > 0) {
       setPanelErrors(panelTexts(errors, text.errors));
@@ -214,7 +225,6 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
   usePosHotkeys(
     {
       onSearch: () => searchRef.current?.focus(),
-      // F4 targets the customer phone of T-310; until that field attaches `phoneRef` it does nothing.
       onPhone: () => phoneRef.current?.focus(),
       onDiscount: () => discountRef.current?.focus(),
       onPaid: () => {
@@ -303,8 +313,26 @@ export function PosScreen({ config }: { config: PosChannelConfig }) {
                 </button>
               ))}
             </div>
-            <div id="pos-customer-panel" role="tabpanel" aria-labelledby="pos-customer-tab" className="py-2 text-sm text-text-2">
-              {labels.customerTabHint}
+            <div id="pos-customer-panel" role="tabpanel" aria-labelledby="pos-customer-tab">
+              <CustomerQuickPanel
+                hint={labels.customerTabHint}
+                unsupported={labels.unsupported}
+                customer={invoice.customer}
+                customerType={config.customerType ?? config.channel}
+                phoneRef={phoneRef}
+                onField={(field, value) => {
+                  setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));
+                  dispatch({ type: "setCustomerField", field, value });
+                }}
+                onLoaded={(customer) => {
+                  setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));
+                  dispatch({ type: "customerLoaded", customer });
+                }}
+                onClear={() => {
+                  setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));
+                  dispatch({ type: "clearCustomer" });
+                }}
+              />
             </div>
           </div>
 
