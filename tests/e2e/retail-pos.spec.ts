@@ -1,0 +1,177 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { expectNoAxeViolations } from "./support/axe";
+import { expectNoHorizontalScroll } from "./support/layout";
+
+/**
+ * POS screen SCR-031 browser checks (T-308, REQ-021 AC-021-40..47, -85, -86, -95). Route
+ * "/sales/stores/retail/new". EP-012, EP-059 and EP-060 are answered from typed data below, with the
+ * Số tồn of the product 10 in Tây Sơn and 4 in Cầu Giấy. Run it when the stack is up; without a
+ * logged-in session the heading check fails with "Blocked". T-309 and T-310 add their own tests to
+ * this file.
+ */
+const ROUTE = "/sales/stores/retail/new";
+const TAY_SON = "0193b8a4-0000-7000-8000-000000000001";
+const CAU_GIAY = "0193b8a4-0000-7000-8000-000000000002";
+const WATCH = "0193d000-0000-7000-8000-000000000011";
+const STOCK: Record<string, number> = { [TAY_SON]: 10, [CAU_GIAY]: 4 };
+
+async function answerPreflight(route: Route): Promise<boolean> {
+  if (route.request().method() !== "OPTIONS") return false;
+  const headers = route.request().headers();
+  await route.fulfill({
+    status: 204,
+    headers: {
+      "access-control-allow-origin": headers["origin"] ?? "*",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": headers["access-control-request-headers"] ?? "authorization, content-type",
+      "access-control-allow-methods": "GET, OPTIONS",
+    },
+  });
+  return true;
+}
+
+async function fulfillJson(route: Route, body: unknown): Promise<void> {
+  const origin = route.request().headers()["origin"];
+  await route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    headers: origin ? { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" } : {},
+    body: JSON.stringify(body),
+  });
+}
+
+async function stubApi(page: Page): Promise<void> {
+  await page.route(/\/api\/v1\/depots(\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    await fulfillJson(route, {
+      items: [
+        { id: TAY_SON, code: "TS", name: "Tây Sơn", type: "store" },
+        { id: CAU_GIAY, code: "CG", name: "Cầu Giấy", type: "store" },
+      ],
+    });
+  });
+  await page.route(/\/api\/v1\/sales\/products(\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    const depotId = new URL(route.request().url()).searchParams.get("depotId") ?? "";
+    await fulfillJson(route, {
+      depotId,
+      items: [
+        {
+          id: WATCH,
+          code: "SP00011",
+          barcode: null,
+          name: "Valentino Uomo Born in Roma",
+          imageFileId: null,
+          imageUrl: null,
+          productType: "standard",
+          sellable: true,
+          unsupportedReason: null,
+          sellPrice: 750000,
+          saleVatRate: null,
+          stockTracked: true,
+          qtyAvailable: STOCK[depotId] ?? 0,
+        },
+        {
+          id: "0193d000-0000-7000-8000-000000000013",
+          code: "SP00013",
+          barcode: null,
+          name: "Valentino có serial",
+          imageFileId: null,
+          imageUrl: null,
+          productType: "serial",
+          sellable: false,
+          unsupportedReason: "Chưa hỗ trợ",
+          sellPrice: 900000,
+          saleVatRate: null,
+          stockTracked: true,
+          qtyAvailable: 1,
+        },
+      ],
+    });
+  });
+  await page.route(/\/api\/v1\/sales\/stock-availability(\?|$)/, async (route) => {
+    if (await answerPreflight(route)) return;
+    const q = new URL(route.request().url()).searchParams;
+    const depotId = q.get("depotId") ?? "";
+    await fulfillJson(route, {
+      depotId,
+      items: q.getAll("productId").map((productId) => ({
+        productId,
+        stockTracked: true,
+        qtyAvailable: STOCK[depotId] ?? 0,
+      })),
+    });
+  });
+}
+
+async function openPos(page: Page): Promise<void> {
+  await page.goto(ROUTE);
+  await expect(
+    page.getByRole("heading", { name: "Bán lẻ", exact: true }),
+    "Blocked: SCR-031 not shown (stack down or not logged in)",
+  ).toBeVisible();
+}
+
+async function pickWatch(page: Page): Promise<void> {
+  await page.getByRole("combobox", { name: "(F3) Tìm sản phẩm" }).fill("val");
+  await page.getByRole("option", { name: /Valentino Uomo/ }).click();
+}
+
+test.describe("retail POS shell with stubbed data (T-308)", () => {
+  test.beforeEach(async ({ page }) => {
+    await stubApi(page);
+  });
+
+  test("asks for a store first, then opens the empty invoice (AC-021-40, -41)", async ({ page }) => {
+    await openPos(page);
+    await expect(page.getByText("Chọn cửa hàng bán", { exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "(F3) Tìm sản phẩm" })).toBeDisabled();
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await expect(page.getByRole("combobox", { name: "(F3) Tìm sản phẩm" })).toBeEnabled();
+    await expect(page.getByRole("tab", { name: "Hóa đơn 1" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Chưa có sản phẩm")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Xuất hóa đơn" })).toBeDisabled();
+  });
+
+  test("adds a line, merges a repeat and shows the Số tồn of the store (AC-021-43, -44, -85)", async ({ page }) => {
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await pickWatch(page);
+    const row = page.getByRole("row", { name: /SP00011/ });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("cell").nth(5)).toContainText("10");
+    await pickWatch(page);
+    await expect(page.getByRole("row", { name: /SP00011/ })).toHaveCount(1);
+    await expect(row.getByRole("cell").nth(4)).toContainText("2");
+  });
+
+  test("lists a serial product disabled (AC-021-46)", async ({ page }) => {
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await page.getByRole("combobox", { name: "(F3) Tìm sản phẩm" }).fill("val");
+    const option = page.getByRole("option", { name: /có serial/ });
+    await expect(option).toHaveAttribute("aria-disabled", "true");
+    await expect(option).toContainText("Chưa hỗ trợ");
+  });
+
+  test("re-marks the lines when the store changes (AC-021-86)", async ({ page }) => {
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    for (let i = 0; i < 5; i++) await pickWatch(page);
+    const row = page.getByRole("row", { name: /SP00011/ });
+    await expect(row.getByText("Vượt tồn kho")).toHaveCount(0);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Cầu Giấy" });
+    await expect(row.getByRole("cell").nth(5)).toContainText("4");
+    await expect(row.getByText("Vượt tồn kho")).toBeVisible();
+  });
+
+  test("F3 focuses the search and the screen has no axe violation or horizontal scroll", async ({ page }) => {
+    await openPos(page);
+    await page.getByLabel("Cửa hàng bán", { exact: true }).selectOption({ label: "Tây Sơn" });
+    await page.keyboard.press("F3");
+    await expect(page.getByRole("combobox", { name: "(F3) Tìm sản phẩm" })).toBeFocused();
+    await pickWatch(page);
+    await expectNoAxeViolations(page);
+    await expectNoHorizontalScroll(page);
+  });
+});

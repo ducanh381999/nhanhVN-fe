@@ -3,7 +3,9 @@
  */
 import type { FilterableChannelConfig, FilterFieldSchema } from "@/features/sales-documents/filter-fields";
 
-const off = (label: string): FilterFieldSchema => ({ kind: "disabled", key: label, label });
+import type { PosChannelConfig } from "@/features/sales-documents/pos-state";
+
+const off =(label: string): FilterFieldSchema => ({ kind: "disabled", key: label, label });
 
 /**
  * The 21 drawer fields in BR-064 order (AC-021-28). Nine have no data yet: they are shown
@@ -32,6 +34,47 @@ export const RETAIL_FILTER_FIELDS: FilterFieldSchema[] = [
   off("Nguồn khách hàng"),
   { kind: "text", key: "companyName", label: "Tên công ty", maxLength: 200 },
 ];
+
+/** Wording and price field of the create screen SCR-031 (T-308). Giá bán lẻ = `sellPrice` (BR-070). */
+export const RETAIL_POS_CHANNEL: PosChannelConfig = {
+  priceField: "sellPrice",
+  labels: {
+    title: "Bán lẻ",
+    invoiceTab: "Hóa đơn",
+    storeLabel: "Cửa hàng bán",
+    storePlaceholder: "Chọn cửa hàng",
+    storeGate: "Chọn cửa hàng bán",
+    searchLabel: "(F3) Tìm sản phẩm",
+    searchPlaceholder: "Tên, mã hoặc mã vạch",
+    searchEmpty: "Không tìm thấy sản phẩm",
+    searchError: "Không tìm được sản phẩm.",
+    searching: "Đang tìm sản phẩm",
+    unsupported: "Chưa hỗ trợ",
+    retry: "Thử lại",
+    stockLabel: "Số tồn",
+    stockNotTracked: "Không quản lý tồn kho",
+    stockOver: "Vượt tồn kho",
+    stockLoading: "Đang tải",
+    stockError: "Không tải được số tồn.",
+    gridName: "Sản phẩm trong hóa đơn",
+    emptyGridTitle: "Chưa có sản phẩm",
+    emptyGridHint: "Tìm sản phẩm để thêm vào hóa đơn.",
+    deleteSelected: "Xóa dòng đã chọn",
+    selectLine: "Chọn dòng",
+    customerTab: "Khách hàng",
+    customerTabHint: "Chưa chọn khách hàng",
+    disabledTabs: ["Xuất hóa đơn", "Quà tặng", "Ca làm việc"],
+    columns: {
+      product: "Sản phẩm",
+      price: "Giá bán lẻ",
+      vat: "VAT",
+      quantity: "SL",
+      stock: "Số tồn",
+      goodsAmount: "Tiền hàng",
+      lineAmount: "Thành tiền",
+    },
+  },
+};
 
 export const RETAIL_CHANNEL: FilterableChannelConfig = {
   filterFields: RETAIL_FILTER_FIELDS,
