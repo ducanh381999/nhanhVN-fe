@@ -147,7 +147,8 @@ test.describe("wholesale invoice list with stubbed data (T-341)", () => {
     await expect(page.getByRole("tab", { name: "Hóa đơn bán sỉ" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: "Có chiết khấu" })).toBeEnabled();
     await expect(page.getByRole("tab", { name: "Có công nợ" })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Thêm mới", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Thêm mới", exact: true })).toHaveAttribute("href", ROUTE + "/new");
+    await expect(page.getByRole("button", { name: "Thêm mới (Chưa hỗ trợ)" })).toBeDisabled();
     expect(last(stub).get("channel")).toBe("wholesale");
     expect(last(stub).has("characteristic")).toBe(false);
     await expect(page.getByLabel("Đặc điểm", { exact: true })).toHaveCount(0);
@@ -213,6 +214,122 @@ test.describe("wholesale invoice list with stubbed data (T-341)", () => {
     await page.getByRole("button", { name: "Thử lại" }).click();
     await expect(page.getByText("1 - 50 / 51", { exact: true })).toBeVisible();
   });
+});
+
+/** Row cancel (T-351, CHG-005, AC-022-84..90). EP-057 and EP-063 are answered from typed data; later routes win. */
+test.describe("wholesale row cancel with stubbed data (T-351)", () => {
+  const PAID = 2_000_000;
+  let items: SalesInvoice[];
+  let cancelUrls: string[];
+  let cancelMode: "ok" | "alreadyCancelled" | "conflict" | "error";
+
+  const cancelled = (inv: SalesInvoice): SalesInvoice => ({
+    ...inv,
+    status: "cancelled",
+    stockIssued: false,
+    cancelledAt: "2026-12-27T05:00:00.000Z",
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await stubApi(page);
+    const unpaid = { ...invoice(1), paidAmount: PAID, balanceAmount: 3_000_000, totalAmount: 5_000_000 };
+    items = [unpaid];
+    cancelUrls = [];
+    cancelMode = "ok";
+    await page.route(/\/api\/v1\/sales-invoices(\?|$)/, async (route) => {
+      if (await answerPreflight(route)) return;
+      const q = new URL(route.request().url()).searchParams;
+      const rows = q.get("characteristic") === "debt" ? items.filter((i) => i.status === "completed") : items;
+      await fulfillJson(route, { items: rows, page: 1, pageSize: PAGE_SIZE, totalCount: rows.length, depotId: null });
+    });
+    await page.route(/\/api\/v1\/users\/me(\?|$)/, (route) =>
+      fulfillJson(route, { id: USER.id, username: USER.username, role: "admin" }),
+    );
+    await page.route(/\/api\/v1\/sales-invoices\/[^/]+\/cancel(\?.*)?$/, async (route) => {
+      const req = route.request();
+      if (req.method() === "OPTIONS") {
+        const h = req.headers();
+        await route.fulfill({
+          status: 204,
+          headers: {
+            "access-control-allow-origin": h["origin"] ?? "*",
+            "access-control-allow-credentials": "true",
+            "access-control-allow-headers": h["access-control-request-headers"] ?? "authorization, content-type",
+            "access-control-allow-methods": "GET, POST, OPTIONS",
+          },
+        });
+        return;
+      }
+      cancelUrls.push(req.url());
+      if (cancelMode === "ok") {
+        items = items.map(cancelled);
+        await fulfillJson(route, items[0]);
+        return;
+      }
+      const code = cancelMode === "error" ? undefined : cancelMode;
+      const status = cancelMode === "error" ? 500 : 409;
+      const failure = { title: "problem", status, ...(code ? { code } : {}), traceId: "00-t-00" };
+      cancelMode = "ok"; // a second confirm in the same dialog succeeds
+      await fulfillJson(route, failure, status);
+    });
+  });
+
+  async function openMenu(page: Page): Promise<void> {
+    await openList(page);
+    await page.getByRole("button", { name: "Thao tác hóa đơn 2999" }).click();
+  }
+
+  test("confirms with the notice, sends channel=wholesale and marks Đã hủy; Thanh toán keeps the amount (AC-022-84..88)", async ({ page }) => {
+    await openMenu(page);
+    await expect(page.getByRole("menuitem")).toHaveText(["Hủy hóa đơn"]);
+    await page.getByRole("menuitem", { name: "Hủy hóa đơn" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("hủy hóa đơn 2999");
+    await expect(dialog).toContainText("Số tiền đã thu 2.000.000 đ sẽ không được hệ thống hoàn lại.");
+    await dialog.getByRole("button", { name: "Huỷ" }).click();
+    expect(cancelUrls).toHaveLength(0);
+    await page.getByRole("button", { name: "Thao tác hóa đơn 2999" }).click();
+    await page.getByRole("menuitem", { name: "Hủy hóa đơn" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Hủy hóa đơn" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(new URL(cancelUrls[0]).searchParams.get("channel")).toBe("wholesale");
+    const row = page.getByRole("row", { name: /Hàng sỉ 1/ });
+    await expect(row.getByText("Đã hủy")).toBeVisible();
+    await expect(row).toContainText("2.000.000");
+    await expect(page.getByRole("button", { name: "Thao tác hóa đơn 2999" })).toHaveCount(0);
+  });
+
+  test("on Có công nợ the cancelled row leaves the list (AC-022-87)", async ({ page }) => {
+    await openList(page);
+    await page.getByRole("tab", { name: "Có công nợ" }).click();
+    await page.getByRole("button", { name: "Thao tác hóa đơn 2999" }).click();
+    await page.getByRole("menuitem", { name: "Hủy hóa đơn" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Hủy hóa đơn" }).click();
+    await expect(page.getByText("Hàng sỉ 1", { exact: true })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Hóa đơn bán sỉ" }).click();
+    await expect(page.getByRole("row", { name: /Hàng sỉ 1/ }).getByText("Đã hủy")).toBeVisible();
+  });
+
+  for (const [mode, message] of [
+    ["alreadyCancelled", "Hóa đơn đã được hủy."],
+    ["conflict", "Hệ thống đang bận, vui lòng thử lại."],
+    ["error", "Không thể hủy hóa đơn. Vui lòng thử lại."],
+  ] as const) {
+    test(`shows the message for ${mode} (AC-022-89, -90)`, async ({ page }) => {
+      cancelMode = mode;
+      await openMenu(page);
+      await page.getByRole("menuitem", { name: "Hủy hóa đơn" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Hủy hóa đơn" }).click();
+      await expect(dialog).toContainText(message);
+      await expect(page.getByText("Đã hủy")).toHaveCount(0);
+      if (mode !== "alreadyCancelled") {
+        await dialog.getByRole("button", { name: "Hủy hóa đơn" }).click();
+        await expect(dialog).toHaveCount(0);
+        expect(cancelUrls).toHaveLength(2);
+      }
+    });
+  }
 });
 
 test.describe("wholesale list without a session", () => {

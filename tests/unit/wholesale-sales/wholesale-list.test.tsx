@@ -1,6 +1,6 @@
 /**
  * Wholesale list SCR-032 (T-341, REQ-022 W1): the setting and the thin page. `fetch` is stubbed here only.
- * AC-022-1, -2, -11, -19, -24 (before W2), -27, -28, -29, -30.
+ * AC-022-1, -2, -11, -19, -24 (the create and row parts are replaced by AC-022-84 since T-351), -27, -28, -29, -30.
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -52,9 +52,9 @@ describe("wholesale setting (ADR-033 D-1, §25.6)", () => {
     expect(WHOLESALE_CHANNEL.customerType).toBe("wholesale");
   });
 
-  it("has the W1 switches: create and row cancel off, banner, kept state, no product quick filter", () => {
-    expect(WHOLESALE_CHANNEL.createEnabled).toBe(false);
-    expect(WHOLESALE_CHANNEL.rowCancelEnabled).toBe(false);
+  it("has the W2 switches: create and row cancel on (AC-022-84), banner, kept state, no product quick filter", () => {
+    expect(WHOLESALE_CHANNEL.createEnabled).toBe(true);
+    expect(WHOLESALE_CHANNEL.rowCancelEnabled).toBe(true);
     expect(WHOLESALE_CHANNEL.createMenu).toBe(true);
     expect(WHOLESALE_CHANNEL.emptyResult).toBe("banner");
     expect(WHOLESALE_CHANNEL.keepListState).toBe(true);
@@ -100,14 +100,17 @@ describe("wholesale page", () => {
     expect(screen.getByRole("tab", { name: "Có công nợ" })).toBeEnabled();
   });
 
-  it("shows the banner and a disabled Thêm mới with the hint (AC-022-24, -27)", async () => {
+  it("shows the banner, Thêm mới as a link to the create screen, and the chevron and Thao tác disabled (AC-022-24, -27, -84)", async () => {
     renderWithProviders(<WholesaleInvoicesPage />);
     expect(await screen.findByRole("status")).toHaveTextContent("Không tìm thấy dữ liệu");
     expect(screen.getByText("0 / 0")).toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "Thêm mới" });
-    expect(add).toBeDisabled();
-    expect(add).toHaveAttribute("title", "Chưa hỗ trợ");
-    expect(screen.queryByRole("link", { name: "Thêm mới" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Thêm mới" })).toHaveAttribute("href", "/sales/stores/wholesale/new");
+    const chevron = screen.getByRole("button", { name: "Thêm mới (Chưa hỗ trợ)" });
+    expect(chevron).toBeDisabled();
+    expect(chevron).toHaveAttribute("title", "Chưa hỗ trợ");
+    const actions = screen.getByRole("button", { name: "Thao tác" });
+    expect(actions).toBeDisabled();
+    expect(actions).toHaveAttribute("title", "Chưa hỗ trợ");
     expect(screen.queryByLabelText("Sản phẩm")).toBeNull();
   });
 
