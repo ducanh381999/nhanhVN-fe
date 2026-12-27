@@ -237,13 +237,34 @@ test.describe("wholesale create screen with stubbed data (T-351)", () => {
     await pick(page, "Uomo");
     await page.getByRole("button", { name: "Điền đủ Tổng thanh toán" }).click();
     const date = page.getByLabel("Ngày ký hợp đồng");
-    await date.click();
-    await page.keyboard.type("12"); // the month segment only: badInput, empty value
-    await page.keyboard.press("Backspace"); // segment cleared: no change event, the input is empty again
+    await date.fill("2020-01-01"); // a complete date
+    // Clear every segment from the first one. Clearing the first fires input with "";
+    // clearing the other two leaves the value "" and fires nothing more.
+    await date.focus();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Backspace");
+    await expect(date).toHaveValue("");
+    expect(await date.evaluate((el) => (el as HTMLInputElement).validity.badInput)).toBe(false);
     await page.getByRole("button", { name: "Lưu (F9)" }).click();
     await expect(page.getByText("Đã lưu hóa đơn số 2610.")).toBeVisible();
     await expect(page.getByText("Ngày ký hợp đồng không hợp lệ.")).toHaveCount(0);
     expect(stub.posted[0]).toMatchObject({ contractDate: null });
+  });
+
+  test("a half-typed date is refused and nothing is saved (AC-022-50)", async ({ page }) => {
+    await openNew(page);
+    await pick(page, "Uomo");
+    await page.getByRole("button", { name: "Điền đủ Tổng thanh toán" }).click();
+    const date = page.getByLabel("Ngày ký hợp đồng");
+    await date.focus();
+    await page.keyboard.type("12"); // first segment only: empty value, badInput
+    expect(await date.evaluate((el) => (el as HTMLInputElement).validity.badInput)).toBe(true);
+    await page.getByRole("button", { name: "Lưu (F9)" }).click();
+    await expect(page.getByText("Ngày ký hợp đồng không hợp lệ.")).toBeVisible();
+    expect(stub.posted).toHaveLength(0);
   });
 
   test("warns before leaving an invoice with lines (AC-022-79)", async ({ page }) => {
