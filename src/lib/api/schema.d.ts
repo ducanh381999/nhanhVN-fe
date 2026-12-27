@@ -1183,6 +1183,8 @@ export interface components {
             customerPaid?: null | number | string;
             invoiceDiscount?: null | components["schemas"]["SalesInvoiceDiscountRequest"];
             note?: null | string;
+            contractNumber?: null | string;
+            contractDate?: null | string;
             /** Format: int64 */
             expectedTotalAmount?: null | number | string;
             lines?: null | components["schemas"]["SalesInvoiceLineRequest"][];
@@ -1229,6 +1231,10 @@ export interface components {
             paymentMethod: string;
             /** Format: int64 */
             paidAmount: number | string;
+            /** Format: int64 */
+            balanceAmount: number | string;
+            contractNumber: null | string;
+            contractDate: null | string;
             note: null | string;
             cancelledAt: null | string;
             lines: components["schemas"]["SalesInvoiceLineDto"][];
@@ -1297,6 +1303,8 @@ export interface components {
             unsupportedReason: null | string;
             /** Format: int64 */
             sellPrice: number | string;
+            /** Format: int64 */
+            wholesalePrice: null | number | string;
             /** Format: int32 */
             saleVatRate: null | number | string;
             stockTracked: boolean;
@@ -3920,6 +3928,7 @@ export interface operations {
                 createdByUserId?: string;
                 salespersonUserId?: string;
                 note?: string;
+                characteristic?: string;
             };
             header?: never;
             path?: never;
@@ -4045,7 +4054,9 @@ export interface operations {
     };
     CancelSalesInvoice: {
         parameters: {
-            query?: never;
+            query?: {
+                channel?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -4061,6 +4072,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesInvoiceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Unauthorized */

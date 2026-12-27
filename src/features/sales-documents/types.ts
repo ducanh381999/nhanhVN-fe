@@ -27,4 +27,6 @@ export interface SalesInvoiceListQuery {
   number?: string;
   customer?: string;
   product?: string;
+  /** Characteristic of the active tab (EP-057, OpenAPI 1.11.0); absent on a tab without one. */
+  characteristic?: string;
 }

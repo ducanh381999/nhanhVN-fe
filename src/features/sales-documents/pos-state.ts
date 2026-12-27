@@ -71,6 +71,8 @@ export interface PosAmountLabels {
   paid: string;
   fillPaid: string;
   change: string;
+  /** Read-only unpaid balance of a "partial" payment policy. */
+  balance: string;
   paymentGroup: string;
   payment: { cash: string; bankTransfer: string; card: string; other: string };
   note: string;
@@ -97,6 +99,12 @@ export interface PosAmountLabels {
     tooLarge: string;
     discountOver: string;
     totalMismatch: string;
+    priceMissing: string;
+    needCustomer: string;
+    paidOver: string;
+    contractNumberTooLong: string;
+    contractDateFuture: string;
+    contractDateInvalid: string;
   };
   leave: { title: string; message: string; confirm: string };
   /** Invoice tabs (T-313, BR-091). `{name}` is the tab text, `{max}` the limit. */
@@ -133,6 +141,7 @@ export const DEFAULT_AMOUNT_LABELS: PosAmountLabels = {
   paid: "Khách thanh toán (F8)",
   fillPaid: "Điền đủ Tổng thanh toán",
   change: "Tiền thừa",
+  balance: "Còn nợ",
   paymentGroup: "Hình thức thanh toán",
   payment: { cash: "Tiền mặt", bankTransfer: "Chuyển khoản", card: "Quẹt thẻ", other: "Khác" },
   note: "Ghi chú",
@@ -158,6 +167,12 @@ export const DEFAULT_AMOUNT_LABELS: PosAmountLabels = {
     tooLarge: "Số tiền quá lớn.",
     discountOver: "Chiết khấu vượt số tiền áp dụng.",
     totalMismatch: "Tổng tiền đã thay đổi, vui lòng kiểm tra lại.",
+    priceMissing: "Nhập giá bán cho sản phẩm này.",
+    needCustomer: "Chọn khách hàng khi còn công nợ",
+    paidOver: "Khách thanh toán không được lớn hơn Tổng thanh toán.",
+    contractNumberTooLong: "Số PO - Hợp đồng tối đa 100 ký tự.",
+    contractDateFuture: "Ngày ký hợp đồng không được sau hôm nay.",
+    contractDateInvalid: "Ngày ký hợp đồng không hợp lệ.",
   },
   leave: {
     title: "Rời khỏi hóa đơn?",
@@ -188,14 +203,36 @@ export function resolveAmountLabels(labels: PosLabels): PosAmountLabels {
   return out as unknown as PosAmountLabels;
 }
 
+/** Who pays what: "full" = the invoice is paid in full (default); "partial" = a balance may stay (wholesale, BR-105). */
+export type PaymentPolicy = "full" | "partial";
+
+/** A field of the customer tab (AC-022-42); the list order is the display order. `address3` = Tỉnh/TP - Quận/Huyện - Phường/Xã. */
+export type CustomerFieldKey =
+  | "phone"
+  | "cardCode"
+  | "source"
+  | "name"
+  | "tags"
+  | "group"
+  | "address"
+  | "gender"
+  | "dateOfBirth"
+  | "address3"
+  | "email"
+  | "note";
+
 export interface PosChannelConfig {
   /** Product price field this channel sells at. */
-  priceField: "sellPrice";
+  priceField: "sellPrice" | "wholesalePrice";
   /** The sales channel value sent on save (contract `SalesChannel`); the channel setting supplies it. */
   channel?: string;
   /** Type of a customer created on this screen (customers-api `CustomerType`); defaults to the channel value. */
   customerType?: string;
   labels: PosLabels;
+  paymentPolicy?: PaymentPolicy;
+  customerFields?: CustomerFieldKey[];
+  contractFields?: boolean;
+  disabledExtras?: string[];
 }
 
 export type PaymentMethod = "cash" | "bankTransfer" | "card" | "other";
@@ -212,8 +249,8 @@ export interface PosLine {
   name: string;
   imageFileId: string | null;
   imageUrl: string | null;
-  /** Sell price of the channel's price field, integer VND. */
-  unitPrice: number;
+  /** Price of the channel's price field, integer VND; `null` = no price (a blank wholesale price): it counts as 0 and blocks the save. */
+  unitPrice: number | null;
   /** Sale VAT rate; `null` when the product has none. */
   vatRate: number | null;
   quantity: number;
@@ -236,6 +273,12 @@ export interface PosInvoice {
   salespersonUserId: string | null;
   /** The customer tab (T-310, BR-076). */
   customer: CustomerSlice;
+  /** Số PO - Hợp đồng as typed (invoice data, not customer data). */
+  contractNumber: string;
+  /** Ngày ký hợp đồng as `yyyy-MM-dd`; "" = none. */
+  contractDate: string;
+  /** The date input holds a half-typed or impossible date (its value reads as empty). */
+  contractDateBad: boolean;
 }
 
 /** What the cashier typed for a new customer; text as typed, trimmed when sent. */
@@ -250,6 +293,13 @@ export interface CustomerDraft {
   note: string;
   /** Comma-separated Nhãn. */
   tags: string;
+  /** `male`, `female`, `other` or "" (wholesale customer tab). */
+  gender: string;
+  /** `yyyy-MM-dd` or "". */
+  dateOfBirth: string;
+  province3: string;
+  district3: string;
+  ward3: string;
 }
 
 export const EMPTY_CUSTOMER_DRAFT: CustomerDraft = {
@@ -262,6 +312,11 @@ export const EMPTY_CUSTOMER_DRAFT: CustomerDraft = {
   facebook: "",
   note: "",
   tags: "",
+  gender: "",
+  dateOfBirth: "",
+  province3: "",
+  district3: "",
+  ward3: "",
 };
 
 /** The customer attached to an invoice: the typed draft, and the loaded customer once one is attached (read-only). */
@@ -287,7 +342,8 @@ export interface PosProductInput {
   name: string;
   imageFileId: string | null;
   imageUrl: string | null;
-  unitPrice: number;
+  /** `null` = the product has no price at the channel's price field. */
+  unitPrice: number | null;
   vatRate: number | null;
   stock: StockState;
 }
@@ -315,6 +371,9 @@ export type PosAction =
   | { type: "setCustomerPaid"; amount: number | null }
   | { type: "setNote"; note: string }
   | { type: "setSalesperson"; userId: string | null }
+  | { type: "setContractNumber"; value: string }
+  /** `bad`: the date input reports `validity.badInput`, so its empty value is not "no date". */
+  | { type: "setContractDate"; value: string; bad: boolean }
   | { type: "setCustomerField"; field: keyof CustomerDraft; value: string }
   /** EP-021 answered, or EP-020 saved the typed customer: the customer is attached and read-only. */
   | { type: "customerLoaded"; customer: CustomerDetail }
@@ -331,6 +390,9 @@ export const initialInvoice: PosInvoice = {
   note: "",
   salespersonUserId: null,
   customer: EMPTY_CUSTOMER_SLICE,
+  contractNumber: "",
+  contractDate: "",
+  contractDateBad: false,
 };
 
 export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
@@ -412,6 +474,10 @@ export function posReducer(state: PosInvoice, action: PosAction): PosInvoice {
       return { ...state, note: action.note };
     case "setSalesperson":
       return { ...state, salespersonUserId: action.userId };
+    case "setContractNumber":
+      return { ...state, contractNumber: action.value };
+    case "setContractDate":
+      return { ...state, contractDate: action.value, contractDateBad: action.bad };
     case "setCustomerField":
       return {
         ...state,
@@ -461,6 +527,9 @@ export function hasTabContent(invoice: PosInvoice): boolean {
     invoice.lines.length > 0 ||
     invoice.invoiceDiscount !== null ||
     invoice.note.trim() !== "" ||
+    invoice.contractNumber.trim() !== "" ||
+    invoice.contractDate !== "" ||
+    invoice.contractDateBad ||
     invoice.customer.loaded !== null ||
     hasUnsavedCustomer(invoice.customer)
   );
@@ -514,7 +583,7 @@ export function isOverStock(line: PosLine): boolean {
 
 /** Tiền hàng = price x quantity (the amounts with discounts come from `calc.ts`). */
 export function goodsAmount(line: PosLine): number {
-  return line.unitPrice * line.quantity;
+  return (line.unitPrice ?? 0) * line.quantity;
 }
 
 /** Reads an API amount that may arrive as a digit string; `null` stays `null`. */

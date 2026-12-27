@@ -12,10 +12,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { inputClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { changeAmount, MAX_NOTE_LENGTH, parseDigits, parsePercent, type CalcResult, type Discount } from "./calc";
+import { balanceAmount, changeAmount, MAX_NOTE_LENGTH, parseDigits, parsePercent, type CalcResult, type Discount } from "./calc";
 import { formatAmount } from "./format";
 import { PaymentField } from "./PaymentField";
-import { resolveAmountLabels, type PaymentMethod, type PosInvoice, type PosLabels } from "./pos-state";
+import { resolveAmountLabels, type PaymentMethod, type PaymentPolicy, type PosInvoice, type PosLabels } from "./pos-state";
 
 export interface SummaryNotice {
   kind: "success" | "error";
@@ -32,7 +32,21 @@ export interface SummaryPanelProps {
   /** EP-061 failed: the list falls back to the signed-in user. */
   usersFailed: boolean;
   /** Field errors as text, by field name. */
-  errors: Partial<Record<"salespersonUserId" | "note" | "customerPaid" | "invoiceDiscount" | "lines" | "amount", string>>;
+  errors: Partial<
+    Record<
+      | "salespersonUserId"
+      | "note"
+      | "customerPaid"
+      | "invoiceDiscount"
+      | "lines"
+      | "amount"
+      // Shown by the customer tab, not by this panel (customer of the invoice and the contract fields).
+      | "customerId"
+      | "contractNumber"
+      | "contractDate",
+      string
+    >
+  >;
   pending: boolean;
   saveDisabled: boolean;
   /** Why Lưu is off, shown under it. */
@@ -52,6 +66,10 @@ export interface SummaryPanelProps {
   paidRef?: React.Ref<HTMLInputElement>;
   /** Changes with every new invoice so the typed discount starts empty. */
   resetKey: number;
+  /** "partial" shows the read-only Còn nợ row and empties Khách thanh toán to 0 (AC-022-53, -58). Default "full". */
+  paymentPolicy?: PaymentPolicy;
+  /** Controls shown disabled beside Lưu, with the channel's "unsupported" hint (AC-022-73). */
+  disabledExtras?: string[];
 }
 
 export function SummaryPanel(props: SummaryPanelProps) {
@@ -59,7 +77,9 @@ export function SummaryPanel(props: SummaryPanelProps) {
   const { onSave, onRetry, onFillPaid, onPaid, onNote, onMethod, onSalesperson, paidRef } = props;
   const text = resolveAmountLabels(labels);
   const ids ={ sales: useId(), note: useId(), paid: useId(), noteErr: useId(), paidErr: useId(), salesErr: useId() };
-  const change = changeAmount(invoice, calc.totalAmount);
+  const partial = props.paymentPolicy === "partial";
+  const change = changeAmount(invoice, calc.totalAmount, props.paymentPolicy);
+  const balance = balanceAmount(invoice, calc.totalAmount);
   const noteLength = invoice.note.trim().length;
 
   return (
@@ -171,6 +191,7 @@ export function SummaryPanel(props: SummaryPanelProps) {
       </div>
 
       <dl className="flex flex-col gap-2">
+        {partial && <Row label={text.balance} value={formatAmount(balance)} />}
         <Row label={text.change} value={formatAmount(change)} />
       </dl>
 
@@ -204,6 +225,11 @@ export function SummaryPanel(props: SummaryPanelProps) {
         >
           {text.save}
         </Button>
+        {props.disabledExtras?.map((name) => (
+          <Button key={name} variant="secondary" size="md" disabled title={labels.unsupported}>
+            {name}
+          </Button>
+        ))}
         {saveHint && !pending && <p className="text-xs text-text-2">{saveHint}</p>}
       </div>
     </section>

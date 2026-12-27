@@ -100,8 +100,11 @@ export function toListQuery(
   f: SalesInvoiceFilterState,
   depotId: string | null,
   page: number,
+  /** From the active tab, not from the filter state; only a tab that has one passes it. */
+  characteristic?: string,
 ): SalesInvoiceQuery {
   return {
+    characteristic,
     channel: config.channel,
     page,
     pageSize: PAGE_SIZE,

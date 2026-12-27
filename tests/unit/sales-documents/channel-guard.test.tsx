@@ -33,6 +33,11 @@ describe("sales-documents channel guard", () => {
       expect(text).not.toMatch(/retail/i);
       expect(text).not.toMatch(/features\/retail-sales/);
       expect(text).not.toMatch(/\/sales\/stores/);
+      // The second channel (REQ-022, AC-022-31): no wording, channel literal or import of it either.
+      // The field name `wholesalePrice` stays allowed: it is a contract field, not a channel test.
+      expect(text).not.toMatch(/bán sỉ/i);
+      expect(text).not.toMatch(/["'`]wholesale["'`]/);
+      expect(text).not.toMatch(/features\/wholesale-sales/);
       // A price read by name instead of through the setting's `priceField`.
       expect(text).not.toMatch(/\.sellPrice\b/);
     },
