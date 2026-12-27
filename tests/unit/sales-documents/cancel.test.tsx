@@ -166,6 +166,51 @@ describe("cancel errors (AC-021-101)", () => {
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(listsBefore));
   });
 
+  it("409 conflict says the system is busy, does not reload on close and lets the user confirm again", async () => {
+    let calls = 0;
+    cancelHandler = (id) => {
+      calls++;
+      if (calls === 1) {
+        return json({ title: "Conflict", status: 409, detail: "Hệ thống đang bận, vui lòng thử lại.", code: "conflict" }, 409);
+      }
+      invoices = invoices.map((i) => (i.id === id ? cancelledOf(Number(i.number)) : i));
+      return json(invoices.find((i) => i.id === id));
+    };
+    const dialog = await openCancelDialog(2609);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy hóa đơn" }));
+    expect(await within(dialog).findByText("Hệ thống đang bận, vui lòng thử lại.")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Hóa đơn đã được hủy.")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Hủy hóa đơn" })).toBeEnabled();
+
+    // Retry from the same open dialog: EP-063 is called again and succeeds.
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy hóa đơn" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(cancelCalls()).toHaveLength(2);
+    await screen.findByText("Đã hủy");
+  });
+
+  it("409 conflict: closing the dialog does not reload the list", async () => {
+    cancelHandler = () => json({ title: "Conflict", status: 409, code: "conflict" }, 409);
+    const dialog = await openCancelDialog(2609);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy hóa đơn" }));
+    await within(dialog).findByText("Hệ thống đang bận, vui lòng thử lại.");
+    const listsBefore = listCalls().length;
+    await userEvent.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(listCalls()).toHaveLength(listsBefore);
+  });
+
+  it("409 without a code shows the generic message with the trace id and reloads on close", async () => {
+    cancelHandler = () => json({ title: "Conflict", status: 409, traceId: "00-def-00" }, 409);
+    const dialog = await openCancelDialog(2609);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy hóa đơn" }));
+    expect(await within(dialog).findByText(/Không thể hủy hóa đơn\. Vui lòng thử lại\..*00-def-00/)).toBeInTheDocument();
+    expect(within(dialog).queryByText("Hóa đơn đã được hủy.")).toBeNull();
+    const listsBefore = listCalls().length;
+    await userEvent.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await waitFor(() => expect(listCalls().length).toBeGreaterThan(listsBefore));
+  });
+
   it("shows a message for 404 and a retryable message with the trace id for 500", async () => {
     cancelHandler = () => json({ title: "Not found", status: 404 }, 404);
     let dialog = await openCancelDialog(2609);

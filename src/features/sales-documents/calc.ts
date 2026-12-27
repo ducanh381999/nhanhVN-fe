@@ -1,6 +1,6 @@
 /**
  * Amounts of one invoice on SCR-031: a pure mirror of the server computation of EP-058
- * (sales-invoices contract "Server computation" steps 1..4; BR-067, BR-072, BR-073; ADR-016, ADR-030).
+ * (sales-invoices contract "Server computation" steps 1..4; BR-067, BR-072, BR-073 v2; ADR-016, ADR-030).
  * The server stays the authority: the screen sends `expectedTotalAmount` and a mismatch gives
  * `422 totalMismatch` (AC-021-84). Every rounding is half away from zero to whole VND.
  *
@@ -117,20 +117,23 @@ export function computeInvoice(lines: CalcLineInput[], invoiceDiscount: Discount
   // Step 2: invoice discount on the subtotal.
   const inv = discountAmount(subtotal, invoiceDiscount);
 
-  // Step 3: allocation on lineAmount; the last line with lineAmount > 0 takes the remainder.
-  // Mirrored literally: with many small lines the remainder of the last line can be negative
-  // (the server does the same, so the shares still sum to the invoice discount).
+  // Step 3 (BR-073 v2): largest remainder. q = (D x A) / S, r = (D x A) % S, R = D - sum(q);
+  // lines ordered by r descending then index ascending; the first R lines get +1.
   const allocated: bigint[] = new Array<bigint>(n).fill(0n);
-  let last = -1;
-  for (let i = 0; i < n; i++) if (lineAmount[i] > 0n) last = i;
-  if (last >= 0 && inv.amount > 0n) {
+  if (inv.amount > 0n && subtotal > 0n) {
+    const rem: bigint[] = new Array<bigint>(n).fill(0n);
     let given = 0n;
-    for (let i = 0; i < last; i++) {
-      if (lineAmount[i] <= 0n) continue;
-      allocated[i] = roundDiv(inv.amount * lineAmount[i], subtotal);
+    for (let i = 0; i < n; i++) {
+      const product = inv.amount * lineAmount[i];
+      allocated[i] = product / subtotal;
+      rem[i] = product % subtotal;
       given += allocated[i];
     }
-    allocated[last] = inv.amount - given;
+    const order = Array.from({ length: n }, (_, i) => i).sort((a, b) =>
+      rem[a] === rem[b] ? a - b : rem[a] > rem[b] ? -1 : 1,
+    );
+    const extra = inv.amount - given;
+    for (let k = 0n; k < extra; k++) allocated[order[Number(k)]] += 1n;
   }
 
   // Step 4: total.

@@ -36,10 +36,18 @@ const CANCEL_CONFIRM = (n: string) => `Bạn có chắc muốn hủy hóa đơn 
 
 /** Vietnamese text by status; ApiError.message is the English problem title. */
 function cancelMessage(e: ApiError): string {
-  if (e.status === 409) return "Hóa đơn đã được hủy.";
+  const code = (e.problem as ({ code?: string } | undefined))?.code;
+  if (e.status === 409 && code === "alreadyCancelled") return "Hóa đơn đã được hủy.";
+  if (e.status === 409 && code === "conflict") return "Hệ thống đang bận, vui lòng thử lại.";
   if (e.status === 404) return "Hóa đơn không còn tồn tại.";
   const trace = e.problem?.traceId;
   return `Không thể hủy hóa đơn. Vui lòng thử lại.${trace ? ` (Trace: ${trace})` : ""}`;
+}
+
+/** The list on screen is out of date after a 404 or a 409 other than a busy database (`conflict`). */
+function makesListStale(e: ApiError): boolean {
+  if (e.status === 404) return true;
+  return e.status === 409 && (e.problem as ({ code?: string } | undefined))?.code !== "conflict";
 }
 
 export interface SalesInvoiceTableProps {
@@ -73,7 +81,7 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
     } catch (e) {
       const ae = e as ApiError;
       setActionError(cancelMessage(ae));
-      if (ae.status === 404 || ae.status === 409) setStale(true);
+      if (makesListStale(ae)) setStale(true);
     } finally {
       setPending(false);
     }

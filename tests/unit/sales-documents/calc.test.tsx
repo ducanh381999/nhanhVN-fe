@@ -94,10 +94,84 @@ describe("invoice discount and allocation (BR-073)", () => {
     expect(r.lines.map((l) => l.allocatedDiscountAmount)).toEqual([100, 300]);
   });
 
-  it("gives a line with Thành tiền 0 no share and the remainder to the last positive line", () => {
+  it("gives a line with Thành tiền 0 no share and breaks the tie of the remainders by line number", () => {
     const r = computeInvoice([line(1_000), line(500, 1, pct(100)), line(1_000)], amt(101));
     expect(r.lines.map((l) => l.allocatedDiscountAmount)).toEqual([51, 0, 50]);
     expect(r.lines.reduce((s, l) => s + l.allocatedDiscountAmount, 0)).toBe(101);
+  });
+
+  it("gives zero lines no share when the others are split 10 and 30 (BR-073 v2)", () => {
+    const r = computeInvoice([line(100), line(100, 1, pct(100)), line(300), line(50, 1, pct(100))], amt(40));
+    expect(r.lines.map((l) => l.allocatedDiscountAmount)).toEqual([10, 0, 30, 0]);
+  });
+
+  const shares = (amounts: number[], d: number) =>
+    computeInvoice(amounts.map((a) => line(a)), d === 0 ? null : amt(d)).lines.map((l) => l.allocatedDiscountAmount);
+
+  it("a single line takes the whole discount and D = 0 gives 0 (AC-021-9)", () => {
+    expect(shares([1_000_000], 150_000)).toEqual([150_000]);
+    expect(shares([1_000_000], 0)).toEqual([0]);
+  });
+
+  it("splits 12.000 over 420.000 and 1.270.000 as 2.982 and 9.018 (AC-021-10)", () => {
+    const r = computeInvoice([line(140_000, 3), line(1_270_000)], amt(12_000));
+    expect(r.lines.map((l) => l.allocatedDiscountAmount)).toEqual([2_982, 9_018]);
+    expect(r.totalAmount).toBe(1_678_000);
+  });
+
+  it("equal remainders go to the lower line numbers: 1,1,1,1 with 2 gives 1,1,0,0 (AC-021-116)", () => {
+    expect(shares([1, 1, 1, 1], 2)).toEqual([1, 1, 0, 0]);
+  });
+
+  it("no remainder to hand out gives 1,1,1,1 with 4 (AC-021-117 a)", () => {
+    expect(shares([1, 1, 1, 1], 4)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("the largest remainder wins over the line number: 1,1,1000 with 3 gives 0,0,3 (AC-021-117 b)", () => {
+    expect(shares([1, 1, 1_000], 3)).toEqual([0, 0, 3]);
+  });
+
+  it("a tie goes to the lower line number: 1,1,1 with 2 gives 1,1,0 (AC-021-118)", () => {
+    expect(shares([1, 1, 1], 2)).toEqual([1, 1, 0]);
+  });
+
+  it("5 and 7 with 3 give 1 and 2 (AC-021-119)", () => {
+    expect(shares([5, 7], 3)).toEqual([1, 2]);
+  });
+
+  it("exhaustive: shares in 0..line, sum = D, largest remainder first, ties by line number", () => {
+    let cases = 0;
+    const walk = (prefix: number[], n: number) => {
+      if (prefix.length === n) {
+        const S = prefix.reduce((a, b) => a + b, 0);
+        for (let D = 0; D <= S; D++) {
+          const got = shares(prefix, D);
+          expect(got.reduce((a, b) => a + b, 0)).toBe(D);
+          const r = prefix.map((a) => (D * a) % S);
+          got.forEach((g, i) => {
+            expect(g).toBeGreaterThanOrEqual(0);
+            expect(g).toBeLessThanOrEqual(prefix[i]);
+          });
+          for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+              const floorI = Math.floor((D * prefix[i]) / S);
+              const floorJ = Math.floor((D * prefix[j]) / S);
+              if (got[i] === floorI + 1 && got[j] === floorJ) {
+                expect(r[i] > r[j] || (r[i] === r[j] && i < j)).toBe(true);
+              }
+            }
+          }
+          cases++;
+        }
+        return;
+      }
+      for (let a = 0; a <= 5; a++) walk([...prefix, a], n);
+    };
+    for (let n = 1; n <= 4; n++) {
+      const before = cases;
+      walk([], n);
+      expect(cases).toBeGreaterThan(before);
+    }
   });
 
   it("the shares always sum to the invoice discount and the pay amounts to the total", () => {
@@ -106,10 +180,10 @@ describe("invoice discount and allocation (BR-073)", () => {
     expect(r.lines.reduce((s, l) => s + l.payAmount, 0)).toBe(r.totalAmount);
   });
 
-  it("mirrors the server literally when many small lines make the last remainder negative", () => {
-    // 5 lines of 1 đ and an invoice discount of 3: every earlier share rounds 0.6 up to 1, so the last gets 3 - 4 = -1.
+  it("never gives a negative share when many small lines are split (BR-073 v2, CHG-004)", () => {
+    // 5 lines of 1 đ and an invoice discount of 3: v1 gave -1 on the last line, v2 gives 1,1,1,0,0.
     const r = computeInvoice([line(1), line(1), line(1), line(1), line(1)], amt(3));
-    expect(r.lines.map((l) => l.allocatedDiscountAmount)).toEqual([1, 1, 1, 1, -1]);
+    expect(r.lines.map((l) => l.allocatedDiscountAmount)).toEqual([1, 1, 1, 0, 0]);
     expect(r.lines.reduce((s, l) => s + l.allocatedDiscountAmount, 0)).toBe(3);
     expect(r.totalAmount).toBe(2);
   });
