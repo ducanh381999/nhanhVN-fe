@@ -2,8 +2,8 @@
 
 /**
  * Invoice tabs of SCR-031 (BR-091, AC-021-106..-108): "Hóa đơn n", "+" to open one, a close button on
- * each. The tab itself is the `role="tab"` button; the close button is its sibling so the tab keeps its
- * plain name. Asking before a close with content, and the limit, are decided by the host.
+ * each. The tab itself is the `role="tab"` button; the "x" is its pointer-only sibling (aria-hidden, not
+ * a Tab stop, so the tablist owns only tabs); the keyboard closes the focused tab with Delete. Asking before a close with content, and the limit, are decided by the host.
  */
 import React from "react";
 
@@ -42,6 +42,12 @@ export function PosTabs(props: PosTabsProps) {
   function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = props.tabs.length - 1;
     let target: number;
+    // Keyboard and screen reader users close the focused tab with Delete (the "x" is pointer-only).
+    if (e.key === "Delete") {
+      e.preventDefault();
+      props.onClose(props.tabs[index].key);
+      return;
+    }
     if (e.key === "ArrowRight") target = index === last ? 0 : index + 1;
     else if (e.key === "ArrowLeft") target = index === 0 ? last : index - 1;
     else if (e.key === "Home") target = 0;
@@ -69,6 +75,7 @@ export function PosTabs(props: PosTabsProps) {
                 id={props.tabId(tab.key)}
                 aria-selected={active}
                 aria-controls={props.panelId(tab.key)}
+                aria-keyshortcuts="Delete"
                 tabIndex={active ? 0 : -1}
                 className={`${tabBase} ${active ? tabOn : tabOff}`}
                 ref={(el) => {
@@ -82,11 +89,14 @@ export function PosTabs(props: PosTabsProps) {
               </button>
               <button
                 type="button"
+                aria-hidden="true"
+                tabIndex={-1}
+                data-close-tab={tab.key}
                 aria-label={`${props.closeLabel} ${tab.name}`}
                 className={iconButton}
                 onClick={() => props.onClose(tab.key)}
               >
-                <span aria-hidden="true">×</span>
+                <span>×</span>
               </button>
             </div>
           );

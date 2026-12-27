@@ -109,7 +109,16 @@ afterEach(() => vi.unstubAllGlobals());
 const tabButton = (n: number) => screen.getByRole("tab", { name: `Hóa đơn ${n}` });
 const panel = (n: number) => within(screen.getByRole("tabpanel", { name: `Hóa đơn ${n}` }));
 const add = () => userEvent.click(screen.getByRole("button", { name: "Thêm hóa đơn" }));
-const close = (n: number) => userEvent.click(screen.getByRole("button", { name: `Đóng Hóa đơn ${n}` }));
+// The "x" is aria-hidden (pointer only): it has no accessible name for role queries, so it is found by its label attribute.
+const close = (n: number) => {
+  const x = document.querySelector<HTMLButtonElement>(`button[aria-label="Đóng Hóa đơn ${n}"]`);
+  if (!x) throw new Error(`no close button for Hóa đơn ${n}`);
+  return userEvent.click(x);
+};
+const closeByKey = async (n: number) => {
+  tabButton(n).focus();
+  await userEvent.keyboard("{Delete}");
+};
 
 async function open() {
   renderWithProviders(<PosScreen config={RETAIL_POS_CHANNEL} />);
@@ -184,10 +193,18 @@ describe("keyboard use of the tabs (F-229, WAI-ARIA tabs)", () => {
     await open();
     for (let i = 0; i < MAX_INVOICE_TABS; i++) await add(); // the last press hits the limit and shows the alert
     const tablist = screen.getByRole("tablist", { name: "Bán lẻ" });
-    for (const child of Array.from(tablist.children)) {
-      const owned = child.getAttribute("role") === "presentation" ? child.querySelectorAll('[role="tab"]') : [child];
-      expect(owned.length).toBeGreaterThan(0);
-      for (const el of Array.from(owned)) expect(el).toHaveAttribute("role", "tab");
+    // Strict: everything exposed inside the tablist is a tab; the "x" buttons are aria-hidden, not Tab stops.
+    const exposed = Array.from(tablist.querySelectorAll("button, [role]")).filter(
+      (el) => el.getAttribute("role") !== "presentation" && el.closest('[aria-hidden="true"]') === null,
+    );
+    expect(exposed).toHaveLength(MAX_INVOICE_TABS);
+    for (const el of exposed) expect(el).toHaveAttribute("role", "tab");
+    for (const x of Array.from(tablist.querySelectorAll("[data-close-tab]"))) {
+      expect(x).toHaveAttribute("aria-hidden", "true");
+      expect(x).toHaveAttribute("tabindex", "-1");
+    }
+    for (const t of Array.from(tablist.querySelectorAll('[role="tab"]'))) {
+      expect(t).toHaveAttribute("aria-keyshortcuts", "Delete");
     }
     const addButton = screen.getByRole("button", { name: "Thêm hóa đơn" });
     expect(tablist).not.toContainElement(addButton);
@@ -210,6 +227,24 @@ describe("closing a tab (AC-021-107)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Hóa đơn 2" })).not.toBeInTheDocument();
     expect(tabButton(1)).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("Delete on the focused tab closes it like the x: empty at once, with content after the question", async () => {
+    stock = 10;
+    await open();
+    await addWatch(1);
+    await add();
+    await closeByKey(2);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Hóa đơn 2" })).not.toBeInTheDocument();
+    await closeByKey(1);
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    expect(tabButton(1)).toBeInTheDocument();
+    await closeByKey(1);
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đóng hóa đơn" }));
+    expect(screen.getAllByRole("tab", { name: /^Hóa đơn/ })).toHaveLength(1);
+    expect(panel(1).getByText("Chưa có sản phẩm")).toBeInTheDocument();
   });
 
   it("a tab with content asks first: cancel keeps it, confirm closes it", async () => {

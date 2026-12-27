@@ -304,7 +304,8 @@ test.describe("retail POS invoice tabs with stubbed data (T-313)", () => {
     await page.getByRole("tab", { name: "Hóa đơn 1" }).click();
     await expect(page.getByRole("row", { name: /SP00011/ })).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Đóng Hóa đơn 1" }).click();
+    // The "x" is aria-hidden (pointer only), so it is located by its label attribute, not by role.
+    await page.locator('button[aria-label="Đóng Hóa đơn 1"]').click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByRole("button", { name: "Đóng hóa đơn" }).click();
     await expect(page.getByRole("tab", { name: "Hóa đơn 1" })).toHaveCount(0);
