@@ -180,6 +180,20 @@ describe("keyboard use of the tabs (F-229, WAI-ARIA tabs)", () => {
     expect(tabButton(3)).toHaveAttribute("aria-selected", "true");
   });
 
+  it("the tablist owns only tabs: the add button and the alert are outside it (axe aria-required-children)", async () => {
+    await open();
+    for (let i = 0; i < MAX_INVOICE_TABS; i++) await add(); // the last press hits the limit and shows the alert
+    const tablist = screen.getByRole("tablist", { name: "Bán lẻ" });
+    for (const child of Array.from(tablist.children)) {
+      const owned = child.getAttribute("role") === "presentation" ? child.querySelectorAll('[role="tab"]') : [child];
+      expect(owned.length).toBeGreaterThan(0);
+      for (const el of Array.from(owned)) expect(el).toHaveAttribute("role", "tab");
+    }
+    const addButton = screen.getByRole("button", { name: "Thêm hóa đơn" });
+    expect(tablist).not.toContainElement(addButton);
+    expect(tablist).not.toContainElement(screen.getByRole("alert"));
+  }, 30000);
+
   it("a mouse click still selects a tab", async () => {
     await open();
     await add();

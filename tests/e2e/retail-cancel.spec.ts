@@ -76,7 +76,7 @@ async function reply(route: Route, status: number, body: unknown): Promise<void>
   await route.fulfill({ status, contentType: "application/json", headers: cors, body: JSON.stringify(body) });
 }
 
-async function stubApi(page: Page, cancelStatus: number): Promise<{ cancelled: string[] }> {
+async function stubApi(page: Page, cancelStatus: number, code?: string): Promise<{ cancelled: string[] }> {
   const state = { cancelled: [] as string[] };
   const items = [invoice(2700, "completed"), invoice(2699, "cancelled")];
   await page.route(/\/api\/v1\/depots(\?|$)/, (route) =>
@@ -89,7 +89,7 @@ async function stubApi(page: Page, cancelStatus: number): Promise<{ cancelled: s
   await page.route(/\/api\/v1\/sales-invoices\/[^/]+\/cancel$/, async (route) => {
     if (route.request().method() === "POST") state.cancelled.push(route.request().url());
     if (cancelStatus === 200 && route.request().method() === "POST") items[0] = invoice(2700, "cancelled");
-    await reply(route, cancelStatus, cancelStatus === 200 ? items[0] : { title: "Conflict", status: cancelStatus, detail: "Hóa đơn đã được hủy." });
+    await reply(route, cancelStatus, cancelStatus === 200 ? items[0] : { title: "Conflict", status: cancelStatus, ...(code ? { code } : {}), detail: "Hóa đơn đã được hủy." });
   });
   return state;
 }
@@ -122,12 +122,23 @@ test.describe("cancel an invoice with stubbed data (T-312)", () => {
   });
 
   test("shows the 409 message in the dialog", async ({ page }) => {
-    await stubApi(page, 409);
+    await stubApi(page, 409, "alreadyCancelled");
     await open(page);
     await page.getByRole("button", { name: "Thao tác hóa đơn 2700" }).click();
     await page.getByRole("menuitem", { name: "Hủy hóa đơn" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Hủy hóa đơn" }).click();
     await expect(dialog.getByText("Hóa đơn đã được hủy.")).toBeVisible();
+  });
+
+  test("shows the busy message and keeps the dialog open on a 409 conflict", async ({ page }) => {
+    await stubApi(page, 409, "conflict");
+    await open(page);
+    await page.getByRole("button", { name: "Thao tác hóa đơn 2700" }).click();
+    await page.getByRole("menuitem", { name: "Hủy hóa đơn" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Hủy hóa đơn" }).click();
+    await expect(dialog.getByText("Hệ thống đang bận, vui lòng thử lại.")).toBeVisible();
+    await expect(dialog).toBeVisible();
   });
 });

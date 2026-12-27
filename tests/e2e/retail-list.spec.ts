@@ -142,7 +142,7 @@ test.describe("retail invoice list with stubbed data (T-303)", () => {
     for (const name of ["ID Hóa đơn", "Khách hàng", "Sản phẩm"]) {
       await expect(page.getByLabel(name, { exact: true })).toBeVisible();
     }
-    await expect(page.getByRole("combobox", { name: "Cửa hàng" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Cửa hàng", exact: true })).toBeVisible();
     const url = new URLSearchParams(listUrls[0]);
     expect(url.get("channel")).toBe("retail");
     expect(url.get("pageSize")).toBe("50");

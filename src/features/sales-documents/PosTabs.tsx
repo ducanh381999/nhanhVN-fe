@@ -56,7 +56,9 @@ export function PosTabs(props: PosTabsProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      <div role="tablist" aria-label={props.label} className="flex flex-wrap items-center gap-1 border-b border-line">
+      {/* The tablist owns only the tabs (axe aria-required-children); "+" sits beside it in this wrapper. */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-line">
+      <div role="tablist" aria-label={props.label} className="flex flex-wrap items-center gap-1">
         {props.tabs.map((tab, index) => {
           const active = tab.key === props.activeKey;
           return (
@@ -89,6 +91,7 @@ export function PosTabs(props: PosTabsProps) {
             </div>
           );
         })}
+      </div>
         <button type="button" aria-label={props.addLabel} title={props.addLabel} className={iconButton} onClick={props.onAdd}>
           <span aria-hidden="true">+</span>
         </button>
