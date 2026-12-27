@@ -164,6 +164,17 @@ async function pick(page: Page, text: string): Promise<void> {
   await page.getByRole("option", { name: new RegExp(text) }).click();
 }
 
+/**
+ * The menu is two-level: hovering the group "Kênh bán" opens a dropdown (Cửa hàng, Shopee...),
+ * and "Bán sỉ" sits in a flyout that opens on hover of the "Cửa hàng" row.
+ */
+async function clickMenuLink(page: Page, name: string): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await nav.getByRole("button", { name: "Kênh bán" }).hover();
+  await nav.getByRole("link", { name: "Cửa hàng", exact: true }).hover();
+  await nav.getByRole("link", { name, exact: true }).click();
+}
+
 const last = (stub: Stub) => new URLSearchParams(stub.listUrls.at(-1));
 
 test.describe("wholesale create screen with stubbed data (T-351)", () => {
@@ -224,7 +235,7 @@ test.describe("wholesale create screen with stubbed data (T-351)", () => {
   test("warns before leaving an invoice with lines (AC-022-79)", async ({ page }) => {
     await openNew(page);
     await pick(page, "Uomo");
-    await page.locator(`a[href="${LIST}"]`).first().evaluate((el) => (el as HTMLElement).click());
+    await clickMenuLink(page, "Bán sỉ");
     await expect(page.getByRole("dialog")).toContainText("Rời khỏi hóa đơn?");
     await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
   });
@@ -239,7 +250,7 @@ test.describe("wholesale create screen with stubbed data (T-351)", () => {
     await page.getByRole("link", { name: "Thêm mới", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
     // The invoice is empty, so no warning is asked. The menu link is used (client navigation keeps memory).
-    await page.locator(`a[href="${LIST}"]`).first().evaluate((el) => (el as HTMLElement).click());
+    await clickMenuLink(page, "Bán sỉ");
     await expect(page).toHaveURL(new RegExp(`${LIST}$`));
     await expect(page.getByRole("tab", { name: "Có công nợ" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByLabel("ID Hóa đơn", { exact: true })).toHaveValue("2614");

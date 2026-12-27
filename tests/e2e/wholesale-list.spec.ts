@@ -194,6 +194,10 @@ test.describe("wholesale invoice list with stubbed data (T-341)", () => {
     await dialog.getByRole("button", { name: "Xóa bộ lọc" }).click();
     await expect.poll(() => last(stub).has("number")).toBe(false);
     expect(last(stub).get("characteristic")).toBe("discount");
+    // The drawer stays open after the reset and is modal: the page behind it is hidden from the
+    // accessibility tree, so close it before looking for the tab.
+    await dialog.getByRole("button", { name: "Đóng bộ lọc" }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Có chiết khấu" })).toHaveAttribute("aria-selected", "true");
   });
 
