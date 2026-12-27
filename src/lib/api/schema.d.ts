@@ -1183,6 +1183,8 @@ export interface components {
             customerPaid?: null | number | string;
             invoiceDiscount?: null | components["schemas"]["SalesInvoiceDiscountRequest"];
             note?: null | string;
+            contractNumber?: null | string;
+            contractDate?: null | string;
             /** Format: int64 */
             expectedTotalAmount?: null | number | string;
             lines?: null | components["schemas"]["SalesInvoiceLineRequest"][];
@@ -1301,6 +1303,8 @@ export interface components {
             unsupportedReason: null | string;
             /** Format: int64 */
             sellPrice: number | string;
+            /** Format: int64 */
+            wholesalePrice: null | number | string;
             /** Format: int32 */
             saleVatRate: null | number | string;
             stockTracked: boolean;
@@ -4050,7 +4054,9 @@ export interface operations {
     };
     CancelSalesInvoice: {
         parameters: {
-            query?: never;
+            query?: {
+                channel?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -4066,6 +4072,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesInvoiceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Unauthorized */

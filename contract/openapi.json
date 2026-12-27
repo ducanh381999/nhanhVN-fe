@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "nhanhVN API",
-    "version": "1.11.0"
+    "version": "1.12.0"
   },
   "servers": [
     {
@@ -3844,6 +3844,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3853,6 +3860,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SalesInvoiceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -6833,6 +6850,18 @@
               "string"
             ]
           },
+          "contractNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "expectedTotalAmount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -7321,6 +7350,7 @@
           "sellable",
           "unsupportedReason",
           "sellPrice",
+          "wholesalePrice",
           "saleVatRate",
           "stockTracked",
           "qtyAvailable"
@@ -7371,6 +7401,15 @@
           "sellPrice": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "wholesalePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
               "integer",
               "string"
             ],
