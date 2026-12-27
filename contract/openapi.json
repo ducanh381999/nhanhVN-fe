@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "nhanhVN API",
-    "version": "1.10.0"
+    "version": "1.11.0"
   },
   "servers": [
     {
@@ -3678,6 +3678,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "characteristic",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6914,6 +6921,9 @@
           "totalAmount",
           "paymentMethod",
           "paidAmount",
+          "balanceAmount",
+          "contractNumber",
+          "contractDate",
           "note",
           "cancelledAt",
           "lines"
@@ -7039,6 +7049,26 @@
               "string"
             ],
             "format": "int64"
+          },
+          "balanceAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "contractNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractDate": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "note": {
             "type": [

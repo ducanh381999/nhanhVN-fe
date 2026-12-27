@@ -1229,6 +1229,10 @@ export interface components {
             paymentMethod: string;
             /** Format: int64 */
             paidAmount: number | string;
+            /** Format: int64 */
+            balanceAmount: number | string;
+            contractNumber: null | string;
+            contractDate: null | string;
             note: null | string;
             cancelledAt: null | string;
             lines: components["schemas"]["SalesInvoiceLineDto"][];
@@ -3920,6 +3924,7 @@ export interface operations {
                 createdByUserId?: string;
                 salespersonUserId?: string;
                 note?: string;
+                characteristic?: string;
             };
             header?: never;
             path?: never;
