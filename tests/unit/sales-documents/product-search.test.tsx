@@ -30,6 +30,7 @@ function product(over: Partial<SalesProduct>): SalesProduct {
     sellable: true,
     unsupportedReason: null,
     sellPrice: 750000,
+    wholesalePrice: null,
     saleVatRate: null,
     stockTracked: true,
     qtyAvailable: 10,

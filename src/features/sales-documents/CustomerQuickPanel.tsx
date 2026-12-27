@@ -11,13 +11,15 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, inputClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ApiError } from "@/lib/api/client";
 import { useApiClient } from "@/lib/api/use-api-client";
 import { createCustomer, getCustomer, listCustomerGroups, listCustomers } from "@/features/customers/customers-api";
 import type { CustomerCreateRequest, CustomerDetail, CustomerGroup } from "@/features/customers/types";
-import type { CustomerDraft, CustomerSlice } from "./pos-state";
+import { businessToday } from "@/lib/format/date";
+import { formatBusinessDate } from "./format";
+import type { CustomerDraft, CustomerFieldKey, CustomerSlice } from "./pos-state";
 
 const PHONE_RE = /^0\d{9}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -56,7 +58,44 @@ export const CUSTOMER_TEXT = {
   clear: "Xóa thông tin khách hàng",
   loaded: "Khách hàng của hóa đơn",
   empty: "—",
+  // Wholesale customer tab (AC-022-42).
+  gender: "Giới tính",
+  genderNone: "Không chọn",
+  genderMale: "Nam",
+  genderFemale: "Nữ",
+  genderOther: "Khác",
+  dateOfBirth: "Ngày sinh",
+  dateOfBirthPast: "Ngày sinh phải từ năm 1900 trở đi.",
+  dateOfBirthFuture: "Ngày sinh không được ở tương lai.",
+  dateOfBirthBad: "Ngày sinh không hợp lệ.",
+  address3: "Tỉnh/Thành phố - Quận/Huyện - Phường/Xã",
+  province3: "Tỉnh/Thành phố",
+  district3: "Quận/Huyện",
+  ward3: "Phường/Xã",
+  contractDate: "Ngày ký hợp đồng",
+  contractNumber: "Số PO - Hợp đồng",
 } as const;
+
+const GENDER_LABELS: Record<string, string> = {
+  male: CUSTOMER_TEXT.genderMale,
+  female: CUSTOMER_TEXT.genderFemale,
+  other: CUSTOMER_TEXT.genderOther,
+};
+
+/** The two invoice fields of a contract; they sit in the customer tab but belong to the invoice (AC-022-46). */
+export interface ContractFieldsProps {
+  number: string;
+  /** `yyyy-MM-dd` or "". */
+  date: string;
+  /** Latest business date the input accepts (`yyyy-MM-dd`). */
+  maxDate: string;
+  dateRef: React.Ref<HTMLInputElement>;
+  onNumber: (value: string) => void;
+  /** `bad`: the input reports `validity.badInput`, its empty value is not "no date". */
+  onDate: (value: string, bad: boolean) => void;
+  numberError?: string;
+  dateError?: string;
+}
 
 type Lookup = "idle" | "loading" | "notFound" | "error";
 type FieldErrors = Partial<Record<keyof CustomerDraft, string>>;
@@ -73,6 +112,12 @@ export interface CustomerQuickPanelProps {
   onField: (field: keyof CustomerDraft, value: string) => void;
   onLoaded: (customer: CustomerDetail) => void;
   onClear: () => void;
+  /** Fields of the tab in order (AC-022-42); absent = the built default set. */
+  customerFields?: CustomerFieldKey[];
+  /** Contract fields of the invoice; absent = not shown. */
+  contract?: ContractFieldsProps;
+  /** Server or save-time error on the customer of the invoice (`customerId`, AC-022-48). */
+  customerError?: string;
 }
 
 function splitTags(text: string): string[] {
@@ -93,6 +138,10 @@ function validateDraft(d: CustomerDraft): FieldErrors {
   if (d.email.trim() !== "" && !EMAIL_RE.test(d.email.trim())) e.email = CUSTOMER_TEXT.emailInvalid;
   const tags = splitTags(d.tags);
   if (tags.length > MAX_TAGS || tags.some((t) => t.length > MAX_TAG_LENGTH)) e.tags = CUSTOMER_TEXT.tagsInvalid;
+  if (d.dateOfBirth !== "") {
+    if (d.dateOfBirth < "1900-01-01") e.dateOfBirth = CUSTOMER_TEXT.dateOfBirthPast;
+    else if (d.dateOfBirth > businessToday()) e.dateOfBirth = CUSTOMER_TEXT.dateOfBirthFuture;
+  }
   return e;
 }
 
@@ -103,9 +152,11 @@ function orNull(v: string): string | null {
 
 export function CustomerQuickPanel(props: CustomerQuickPanelProps) {
   const { hint, unsupported, customer, customerType, phoneRef, onField, onLoaded, onClear } = props;
+  const { customerFields, contract, customerError } = props;
   const client = useApiClient();
   const { draft, loaded } = customer;
-  const ids = { phone: useId(), group: useId(), level: useId(), source: useId() };
+  const ids = { phone: useId(), group: useId(), level: useId(), source: useId(), gender: useId(), dob: useId() };
+  const dobRef = useRef<HTMLInputElement>(null);
 
   const [lookup, setLookup] = useState<Lookup>("idle");
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -213,6 +264,8 @@ export function CustomerQuickPanel(props: CustomerQuickPanelProps) {
   const saveCustomer = async () => {
     if (savingRef.current) return;
     const errors = validateDraft(draft);
+    // A half-typed date reads as empty; it must be refused, not saved as "no date".
+    if (dobRef.current?.validity.badInput) errors.dateOfBirth = CUSTOMER_TEXT.dateOfBirthBad;
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       if (errors.phone) setPhoneError(errors.phone);
@@ -231,6 +284,12 @@ export function CustomerQuickPanel(props: CustomerQuickPanelProps) {
       facebook: orNull(draft.facebook),
       note: orNull(draft.note),
       tags: splitTags(draft.tags),
+      // Wholesale fields: left out when empty, so the default request stays as it was.
+      ...(orNull(draft.gender) ? { gender: orNull(draft.gender) } : {}),
+      ...(draft.dateOfBirth !== "" ? { dateOfBirth: draft.dateOfBirth } : {}),
+      ...(orNull(draft.province3) ? { province3: orNull(draft.province3) } : {}),
+      ...(orNull(draft.district3) ? { district3: orNull(draft.district3) } : {}),
+      ...(orNull(draft.ward3) ? { ward3: orNull(draft.ward3) } : {}),
     };
     savingRef.current = true;
     setSaving(true);
@@ -262,10 +321,140 @@ export function CustomerQuickPanel(props: CustomerQuickPanelProps) {
 
   const phoneMessage = phoneError ?? fieldErrors.phone ?? null;
 
+  /** One editable field of a channel's own field set (AC-022-42), by key. */
+  function renderField(key: CustomerFieldKey): React.ReactNode {
+    switch (key) {
+      case "phone":
+        return null;
+      case "cardCode":
+        return (
+          <TextField key={key} label={CUSTOMER_TEXT.cardCode} value={draft.cardCode} maxLength={50} error={fieldErrors.cardCode} onChange={(v) => change("cardCode", v)} />
+        );
+      case "source":
+        return <ReadOnlyField key={key} id={ids.source} label={CUSTOMER_TEXT.source} value={unsupported} disabled />;
+      case "name":
+        return (
+          <TextField key={key} label={CUSTOMER_TEXT.name} value={draft.name} maxLength={200} required error={fieldErrors.name} onChange={(v) => change("name", v)} />
+        );
+      case "tags":
+        return (
+          <TextField key={key} label={CUSTOMER_TEXT.tags} hint={CUSTOMER_TEXT.tagsHint} value={draft.tags} error={fieldErrors.tags} onChange={(v) => change("tags", v)} />
+        );
+      case "group":
+        return (
+          <div key={key} className="flex flex-col gap-1">
+            <label htmlFor={ids.group} className="text-sm font-medium text-text-2">
+              {CUSTOMER_TEXT.group}
+            </label>
+            <Select
+              id={ids.group}
+              options={[{ value: "", label: CUSTOMER_TEXT.groupNone }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+              value={draft.groupId}
+              onChange={(v) => change("groupId", v as string)}
+            />
+            {groupsFailed && <p className="text-xs text-text-2">{CUSTOMER_TEXT.groupsFailed}</p>}
+          </div>
+        );
+      case "address":
+        return (
+          <TextField key={key} label={CUSTOMER_TEXT.address} value={draft.address} maxLength={500} error={fieldErrors.address} onChange={(v) => change("address", v)} />
+        );
+      case "gender":
+        return (
+          <div key={key} className="flex flex-col gap-1">
+            <label htmlFor={ids.gender} className="text-sm font-medium text-text-2">
+              {CUSTOMER_TEXT.gender}
+            </label>
+            <Select
+              id={ids.gender}
+              options={[
+                { value: "", label: CUSTOMER_TEXT.genderNone },
+                { value: "male", label: CUSTOMER_TEXT.genderMale },
+                { value: "female", label: CUSTOMER_TEXT.genderFemale },
+                { value: "other", label: CUSTOMER_TEXT.genderOther },
+              ]}
+              value={draft.gender}
+              onChange={(v) => change("gender", v as string)}
+            />
+            {fieldErrors.gender && (
+              <p role="alert" className="text-xs text-danger">
+                {fieldErrors.gender}
+              </p>
+            )}
+          </div>
+        );
+      case "dateOfBirth":
+        return (
+          <div key={key} className="flex flex-col gap-1">
+            <label htmlFor={ids.dob} className="text-sm font-medium text-text-2">
+              {CUSTOMER_TEXT.dateOfBirth}
+            </label>
+            <input
+              id={ids.dob}
+              ref={dobRef}
+              type="date"
+              min="1900-01-01"
+              max={businessToday()}
+              value={draft.dateOfBirth}
+              aria-invalid={fieldErrors.dateOfBirth ? true : undefined}
+              aria-describedby={fieldErrors.dateOfBirth ? `${ids.dob}-error` : undefined}
+              className={inputClasses("md", "aria-invalid:border-danger")}
+              onChange={(e) => change("dateOfBirth", e.target.value)}
+            />
+            {fieldErrors.dateOfBirth && (
+              <p id={`${ids.dob}-error`} role="alert" className="text-xs text-danger">
+                {fieldErrors.dateOfBirth}
+              </p>
+            )}
+          </div>
+        );
+      case "address3":
+        return (
+          <fieldset key={key} className="flex min-w-0 flex-col gap-1 sm:col-span-2">
+            <legend className="mb-1 text-sm font-medium text-text-2">{CUSTOMER_TEXT.address3}</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {(["province3", "district3", "ward3"] as const).map((f) => (
+                <div key={f} className="flex flex-col gap-1">
+                  <Input
+                    aria-label={CUSTOMER_TEXT[f]}
+                    placeholder={CUSTOMER_TEXT[f]}
+                    value={draft[f]}
+                    maxLength={200}
+                    autoComplete="off"
+                    aria-invalid={fieldErrors[f] ? true : undefined}
+                    className="aria-invalid:border-danger"
+                    onChange={(e) => change(f, e.target.value)}
+                  />
+                  {fieldErrors[f] && (
+                    <p role="alert" className="text-xs text-danger">
+                      {fieldErrors[f]}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        );
+      case "email":
+        return (
+          <TextField key={key} label={CUSTOMER_TEXT.email} value={draft.email} maxLength={200} error={fieldErrors.email} onChange={(v) => change("email", v)} />
+        );
+      case "note":
+        return (
+          <TextField key={key} label={CUSTOMER_TEXT.note} value={draft.note} maxLength={2000} error={fieldErrors.note} onChange={(v) => change("note", v)} />
+        );
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 py-2">
       {loaded === null && !Object.values(draft).some((v) => v.trim() !== "") && (
         <p className="text-sm text-text-2">{hint}</p>
+      )}
+      {customerError && (
+        <p role="alert" className="text-sm text-danger">
+          {customerError}
+        </p>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -319,7 +508,13 @@ export function CustomerQuickPanel(props: CustomerQuickPanelProps) {
           )}
         </div>
 
-        {loaded ? (
+        {customerFields ? (
+          loaded ? (
+            <LoadedFieldsView customer={loaded} fields={customerFields} sourceId={ids.source} unsupported={unsupported} />
+          ) : (
+            <>{customerFields.filter((k) => k !== "phone").map(renderField)}</>
+          )
+        ) : loaded ? (
           <LoadedView customer={loaded} levelId={ids.level} sourceId={ids.source} unsupported={unsupported} />
         ) : (
           <>
@@ -391,6 +586,8 @@ export function CustomerQuickPanel(props: CustomerQuickPanelProps) {
         )}
       </div>
 
+      {contract && <ContractFields {...contract} />}
+
       {saveError && <Alert variant="error">{saveError}</Alert>}
 
       <div className="flex flex-wrap gap-2">
@@ -453,6 +650,126 @@ function TextField(props: {
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Ngày ký hợp đồng and Số PO - Hợp đồng (AC-022-46, -49, -50). A date input reports an impossible or
+ * half-typed date as an empty value; `onDate` passes `validity.badInput` so the screen can refuse it.
+ */
+function ContractFields(props: ContractFieldsProps) {
+  const dateId = useId();
+  const numberId = useId();
+  const { number, date, maxDate, dateRef, onNumber, onDate, numberError, dateError } = props;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={dateId} className="text-sm font-medium text-text-2">
+          {CUSTOMER_TEXT.contractDate}
+        </label>
+        <input
+          id={dateId}
+          ref={dateRef}
+          type="date"
+          max={maxDate}
+          value={date}
+          aria-invalid={dateError ? true : undefined}
+          aria-describedby={dateError ? `${dateId}-error` : undefined}
+          className={inputClasses("md", "aria-invalid:border-danger")}
+          onChange={(e) => onDate(e.target.value, e.target.validity.badInput)}
+        />
+        {dateError && (
+          <p id={`${dateId}-error`} role="alert" className="text-xs text-danger">
+            {dateError}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={numberId} className="text-sm font-medium text-text-2">
+          {CUSTOMER_TEXT.contractNumber}
+        </label>
+        <Input
+          id={numberId}
+          value={number}
+          autoComplete="off"
+          aria-invalid={numberError ? true : undefined}
+          aria-describedby={numberError ? `${numberId}-error` : undefined}
+          className="aria-invalid:border-danger"
+          onChange={(e) => onNumber(e.target.value)}
+        />
+        {numberError && (
+          <p id={`${numberId}-error`} role="alert" className="text-xs text-danger">
+            {numberError}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The loaded customer of a channel with its own field set, read-only (gender, birth date and address included). */
+function LoadedFieldsView(props: {
+  customer: CustomerDetail;
+  fields: CustomerFieldKey[];
+  sourceId: string;
+  unsupported: string;
+}) {
+  const { customer: c, fields, sourceId, unsupported } = props;
+  const value = (key: CustomerFieldKey): string | null => {
+    switch (key) {
+      case "cardCode":
+        return c.cardCode;
+      case "name":
+        return c.name;
+      case "tags":
+        return c.tags.length > 0 ? c.tags.join(", ") : null;
+      case "group":
+        return c.groupName;
+      case "address":
+        return c.address;
+      case "gender":
+        return c.gender ? (GENDER_LABELS[c.gender] ?? c.gender) : null;
+      case "dateOfBirth":
+        return c.dateOfBirth ? formatBusinessDate(c.dateOfBirth.slice(0, 10)) : null;
+      case "address3": {
+        const parts = [c.province3, c.district3, c.ward3].filter((p): p is string => !!p);
+        return parts.length > 0 ? parts.join(" - ") : null;
+      }
+      case "email":
+        return c.email;
+      case "note":
+        return c.note;
+      default:
+        return null;
+    }
+  };
+  const labels: Partial<Record<CustomerFieldKey, string>> = {
+    cardCode: CUSTOMER_TEXT.cardCode,
+    name: CUSTOMER_TEXT.name,
+    tags: CUSTOMER_TEXT.tags,
+    group: CUSTOMER_TEXT.group,
+    address: CUSTOMER_TEXT.address,
+    gender: CUSTOMER_TEXT.gender,
+    dateOfBirth: CUSTOMER_TEXT.dateOfBirth,
+    address3: CUSTOMER_TEXT.address3,
+    email: CUSTOMER_TEXT.email,
+    note: CUSTOMER_TEXT.note,
+  };
+  const rows = fields.filter((k) => labels[k] !== undefined);
+  return (
+    <>
+      <dl aria-label={CUSTOMER_TEXT.loaded} className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+        {rows.map((k) => (
+          <div key={k} className="flex min-w-0 flex-col">
+            <dt className="text-sm font-medium text-text-2">{labels[k]}</dt>
+            <dd className="wrap-anywhere text-base text-text">{value(k) ?? CUSTOMER_TEXT.empty}</dd>
+          </div>
+        ))}
+      </dl>
+      {fields.includes("source") && (
+        <ReadOnlyField id={sourceId} label={CUSTOMER_TEXT.source} value={unsupported} disabled />
+      )}
+    </>
   );
 }
 

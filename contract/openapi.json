@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "nhanhVN API",
-    "version": "1.10.0"
+    "version": "1.12.0"
   },
   "servers": [
     {
@@ -3678,6 +3678,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "characteristic",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3837,6 +3844,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3846,6 +3860,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SalesInvoiceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -6826,6 +6850,18 @@
               "string"
             ]
           },
+          "contractNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "expectedTotalAmount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -6914,6 +6950,9 @@
           "totalAmount",
           "paymentMethod",
           "paidAmount",
+          "balanceAmount",
+          "contractNumber",
+          "contractDate",
           "note",
           "cancelledAt",
           "lines"
@@ -7039,6 +7078,26 @@
               "string"
             ],
             "format": "int64"
+          },
+          "balanceAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "contractNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractDate": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "note": {
             "type": [
@@ -7291,6 +7350,7 @@
           "sellable",
           "unsupportedReason",
           "sellPrice",
+          "wholesalePrice",
           "saleVatRate",
           "stockTracked",
           "qtyAvailable"
@@ -7341,6 +7401,15 @@
           "sellPrice": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "wholesalePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
               "integer",
               "string"
             ],

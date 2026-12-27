@@ -17,6 +17,7 @@ import { useCurrentUser } from "@/features/auth/useCurrentUser";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import { useApiClient } from "@/lib/api/use-api-client";
+import { businessToday } from "@/lib/format/date";
 import { computeInvoice, validateInvoice, type SaveErrors } from "./calc";
 import { CustomerQuickPanel } from "./CustomerQuickPanel";
 import { LineItemGrid } from "./LineItemGrid";
@@ -231,11 +232,13 @@ function InvoicePanel({
   const [notice, setNotice] = useState<SummaryNotice | null>(null);
   const [panelErrors, setPanelErrors] = useState<PanelErrors>({});
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
+  const [priceErrors, setPriceErrors] = useState<Record<string, string>>({});
   const [discountDraftInvalid, setDiscountDraftInvalid] = useState(false);
   const storeId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const discountRef = useRef<HTMLInputElement>(null);
+  const contractDateRef = useRef<HTMLInputElement>(null);
   const paidRef = useRef<HTMLInputElement>(null);
   const pendingRef = useRef(false);
   // The id of the current save attempt, kept until a 201/200 or until the content changes (BR-079, AC-021-78).
@@ -291,6 +294,7 @@ function InvoicePanel({
   const send = useCallback((action: PosAction) => {
     setPanelErrors({});
     setLineErrors({});
+    setPriceErrors({});
     dispatch(action);
   }, [dispatch]);
 
@@ -316,20 +320,33 @@ function InvoicePanel({
     if (pendingRef.current || saveDisabled || !depotId) return;
     setNotice(null);
     setLineErrors({});
+    setPriceErrors({});
     // Typed customer data that is neither loaded nor saved: nothing is stored (AC-021-72).
+    // The contract fields are invoice data and do not count here (AC-022-46).
     if (hasUnsavedCustomer(invoice.customer)) {
       setNotice({ kind: "error", message: CUSTOMER_UNSAVED });
       phoneRef.current?.focus();
       return;
     }
-    const errors = validateInvoice(view, calc);
+    // A half-typed or impossible date has an empty value: ask the input itself (AC-022-50).
+    // The stored flag can be stale (typed, then deleted by keyboard: no change event), so it is not read here.
+    const dateBad = contractDateRef.current?.validity.badInput ?? false;
+    const errors = validateInvoice({ ...view, contractDateBad: dateBad }, calc, {
+      paymentPolicy: config.paymentPolicy,
+      contractFields: config.contractFields,
+    });
     if (Object.keys(errors).length > 0) {
       setPanelErrors(panelTexts(errors, text.errors));
+      setPriceErrors(Object.fromEntries((errors.missingPrice ?? []).map((id) => [id, text.errors.priceMissing])));
+      if (errors.customerId) phoneRef.current?.focus();
       return;
     }
     setPanelErrors({});
 
-    const body = buildCreateRequest(view, calc, depotId, config.channel);
+    const body = buildCreateRequest(view, calc, depotId, config.channel, {
+      paymentPolicy: config.paymentPolicy,
+      contractFields: config.contractFields,
+    });
     const fingerprint = JSON.stringify(body);
     if (attemptRef.current?.fingerprint !== fingerprint) {
       attemptRef.current = { fingerprint, requestId: newRequestId() };
@@ -417,6 +434,7 @@ function InvoicePanel({
           storeSelected={depotId !== null}
           calc={calc}
           lineErrors={lineErrors}
+          priceErrors={priceErrors}
           onEditLine={(productId, patch) => send({ type: "editLine", productId, patch })}
           onToggleSelected={(productId, selected) => dispatch({ type: "toggleSelected", productId, selected })}
           onRemoveSelected={() => send({ type: "removeSelected" })}
@@ -456,6 +474,22 @@ function InvoicePanel({
                 unsupported={labels.unsupported}
                 customer={invoice.customer}
                 customerType={config.customerType}
+                customerFields={config.customerFields}
+                customerError={panelErrors.customerId}
+                contract={
+                  config.contractFields
+                    ? {
+                        number: invoice.contractNumber,
+                        date: invoice.contractDate,
+                        maxDate: businessToday(),
+                        dateRef: contractDateRef,
+                        numberError: panelErrors.contractNumber,
+                        dateError: panelErrors.contractDate,
+                        onNumber: (value) => send({ type: "setContractNumber", value }),
+                        onDate: (value, bad) => send({ type: "setContractDate", value, bad }),
+                      }
+                    : undefined
+                }
                 phoneRef={phoneRef}
                 onField={(field, value) => {
                   setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));
@@ -463,6 +497,12 @@ function InvoicePanel({
                 }}
                 onLoaded={(customer) => {
                   setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));
+                  // "Chọn khách hàng khi còn công nợ" no longer applies once a customer is loaded (F-256).
+                  setPanelErrors((e) => {
+                    if (!e.customerId) return e;
+                    const { customerId: _gone, ...rest } = e;
+                    return rest;
+                  });
                   dispatch({ type: "customerLoaded", customer });
                 }}
                 onClear={() => {
@@ -485,6 +525,8 @@ function InvoicePanel({
             saveHint={saveHint}
             notice={notice}
             resetKey={invoiceSeq}
+            paymentPolicy={config.paymentPolicy}
+            disabledExtras={config.disabledExtras}
             discountRef={discountRef}
             paidRef={paidRef}
             onDiscount={(discount) => send({ type: "setInvoiceDiscount", discount })}
@@ -512,6 +554,9 @@ function panelTexts(errors: SaveErrors, t: ReturnType<typeof resolveAmountLabels
   if (errors.note) out.note = t[errors.note];
   if (errors.customerPaid) out.customerPaid = t[errors.customerPaid];
   if (errors.invoiceDiscount) out.invoiceDiscount = t[errors.invoiceDiscount];
+  if (errors.customerId) out.customerId = t[errors.customerId];
+  if (errors.contractNumber) out.contractNumber = t[errors.contractNumber];
+  if (errors.contractDate) out.contractDate = t[errors.contractDate];
   const amount = errors.amount ?? errors.lineDiscount;
   if (amount) out.amount = t[amount];
   return out;
@@ -526,7 +571,15 @@ function mapFieldErrors(fields: Record<string, string>, productIds: string[]) {
     if (line) {
       const id = productIds[Number(line[1])];
       if (id && !lines[id]) lines[id] = message;
-    } else if (path === "customerPaid" || path === "note" || path === "salespersonUserId" || path === "lines") {
+    } else if (
+      path === "customerPaid" ||
+      path === "note" ||
+      path === "salespersonUserId" ||
+      path === "lines" ||
+      path === "customerId" ||
+      path === "contractNumber" ||
+      path === "contractDate"
+    ) {
       panel[path] ??= message;
     } else if (path.startsWith("invoiceDiscount")) {
       panel.invoiceDiscount ??= message;

@@ -34,6 +34,15 @@ const CANCEL_ACTION = "Hủy hóa đơn";
 const CANCELLED_MARK = "Đã hủy";
 const CANCEL_CONFIRM = (n: string) => `Bạn có chắc muốn hủy hóa đơn ${n}? Hàng sẽ được trả lại kho của cửa hàng bán.`;
 
+/** The confirmation text; a channel with `cancelPaidNotice` adds it when money was received (D17-3, AC-022-88). */
+function cancelMessageText(config: SalesChannelConfig, invoice: SalesInvoice): string {
+  const base = CANCEL_CONFIRM(String(invoice.number));
+  const notice = config.labels.cancelPaidNotice;
+  const paid = toNumber(invoice.paidAmount);
+  if (!notice || !(paid > 0)) return base;
+  return `${base} ${notice.replace("{amount}", formatAmount(paid))}`;
+}
+
 /** Vietnamese text by status; ApiError.message is the English problem title. */
 function cancelMessage(e: ApiError): string {
   const code = (e.problem as ({ code?: string } | undefined))?.code;
@@ -65,6 +74,8 @@ export interface SalesInvoiceTableProps {
 
 export function SalesInvoiceTable({ config, status, items, error, onRetry, onCancelInvoice }: SalesInvoiceTableProps) {
   const { labels, listColumns } = config;
+  // `rowCancelEnabled` false keeps the action visible but disabled (as a read-only table).
+  const cancelHandler = config.rowCancelEnabled === false ? undefined : onCancelInvoice;
   const [confirming, setConfirming] = useState<SalesInvoice | null>(null);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -114,7 +125,8 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
     );
   }
 
-  if (status === "success" && items.length === 0) {
+  const banner = status === "success" && items.length === 0 && config.emptyResult === "banner";
+  if (status === "success" && items.length === 0 && !banner) {
     return (
       <div className="rounded-card border border-line bg-surface-card">
         <EmptyState icon={<FileSearch strokeWidth={1.5} className="size-5" />} title={labels.emptyTitle} />
@@ -127,6 +139,8 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
 
   return (
     <>
+    {/* AC-022-27: the banner sits above the table; the header stays and the body is empty. */}
+    {banner && <Alert variant="warning">{labels.emptyTitle}</Alert>}
     <Table label={name} aria-busy={loading || undefined}>
       <caption className="sr-only">{name}</caption>
       <THead>
@@ -160,7 +174,7 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
             config={config}
             invoice={invoice}
             onCancel={
-              onCancelInvoice
+              cancelHandler
                 ? () => {
                     setActionError(null);
                     setStale(false);
@@ -175,7 +189,7 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
     {confirming && (
       <ConfirmDialog
         title={CANCEL_ACTION}
-        message={CANCEL_CONFIRM(String(confirming.number))}
+        message={cancelMessageText(config, confirming)}
         confirmLabel={CANCEL_ACTION}
         pending={pending}
         error={actionError}

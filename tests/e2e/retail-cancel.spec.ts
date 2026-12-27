@@ -35,6 +35,9 @@ function invoice(n: number, status: "completed" | "cancelled"): SalesInvoice {
     paymentMethod: "cash",
     paidAmount: 1000,
     note: null,
+    balanceAmount: 0,
+    contractNumber: null,
+    contractDate: null,
     cancelledAt: done ? null : "2026-12-26T05:00:00.000Z",
     lines: [
       {
@@ -86,7 +89,7 @@ async function stubApi(page: Page, cancelStatus: number, code?: string): Promise
     const body: SalesInvoiceListPage = { items, page: 1, pageSize: 50, totalCount: items.length, depotId: null };
     return reply(route, 200, body);
   });
-  await page.route(/\/api\/v1\/sales-invoices\/[^/]+\/cancel$/, async (route) => {
+  await page.route(/\/api\/v1\/sales-invoices\/[^/]+\/cancel(\?.*)?$/, async (route) => {
     if (route.request().method() === "POST") state.cancelled.push(route.request().url());
     if (cancelStatus === 200 && route.request().method() === "POST") items[0] = invoice(2700, "cancelled");
     await reply(route, cancelStatus, cancelStatus === 200 ? items[0] : { title: "Conflict", status: cancelStatus, ...(code ? { code } : {}), detail: "Hóa đơn đã được hủy." });

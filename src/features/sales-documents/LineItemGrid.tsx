@@ -41,6 +41,8 @@ export interface LineItemGridProps {
   calc?: CalcResult;
   /** Server field errors of a line by product id (400 `lines[i].…`). */
   lineErrors?: Record<string, string>;
+  /** Client errors on the price of a line by product id (a blank wholesale price, AC-022-38). */
+  priceErrors?: Record<string, string>;
 }
 
 const VAT_RATES = [0, 5, 8, 10];
@@ -55,6 +57,7 @@ export function LineItemGrid({
   onEditLine,
   calc,
   lineErrors,
+  priceErrors,
 }: LineItemGridProps) {
   const text = resolveAmountLabels(labels);
   const amounts = useMemo(
@@ -183,8 +186,9 @@ export function LineItemGrid({
                 <Td numeric className="py-2">
                   <InlineField
                     name={`${text.editPrice} ${line.code}`}
-                    display={formatAmount(line.unitPrice)}
-                    initial={String(line.unitPrice)}
+                    display={line.unitPrice === null ? "" : formatAmount(line.unitPrice)}
+                    initial={line.unitPrice === null ? "" : String(line.unitPrice)}
+                    externalError={priceErrors?.[line.productId]}
                     readOnly={!edit}
                     apply={(t) => {
                       const v = parseDigits(t);
@@ -270,10 +274,12 @@ interface InlineFieldProps {
   readOnly: boolean;
   /** Checks and applies the typed text; returns the field error, or null when applied. */
   apply: (text: string) => string | null;
+  /** An error that comes from outside (a save check); the field's own error wins. */
+  externalError?: string;
 }
 
 /** A number shown as text; click or Enter opens an input, Enter or leaving applies it, Esc cancels. */
-function InlineField({ name, display, initial, readOnly, apply }: InlineFieldProps) {
+function InlineField({ name, display, initial, readOnly, apply, externalError }: InlineFieldProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -332,21 +338,22 @@ function InlineField({ name, display, initial, readOnly, apply }: InlineFieldPro
     );
   }
 
+  const shown = error ?? externalError ?? null;
   return (
     <>
       <button
         ref={buttonRef}
         type="button"
         aria-label={name}
-        aria-describedby={error ? errorId : undefined}
-        className={editButton}
+        aria-describedby={shown ? errorId : undefined}
+        className={display === "" ? `${editButton} min-h-6 min-w-16` : editButton}
         onClick={open}
       >
         {display}
       </button>
-      {error && (
+      {shown && (
         <span id={errorId} role="alert" className="block max-w-48 font-sans text-xs text-danger">
-          {error}
+          {shown}
         </span>
       )}
     </>

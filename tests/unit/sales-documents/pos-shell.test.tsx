@@ -34,6 +34,7 @@ const watch = (depotId: string): SalesProduct => ({
   sellable: true,
   unsupportedReason: null,
   sellPrice: 750000,
+  wholesalePrice: null,
   saleVatRate: null,
   stockTracked: true,
   qtyAvailable: STOCK[depotId] ?? 0,

@@ -63,6 +63,9 @@ function invoice(n: number): SalesInvoice {
     paymentMethod: ["cash", "bankTransfer", "card", "other"][n % 4],
     paidAmount: goods - discount,
     note: n % 7 === 0 ? LONG_NOTE : null,
+    balanceAmount: 0,
+    contractNumber: null,
+    contractDate: null,
     cancelledAt: null,
     lines,
   };
