@@ -98,11 +98,18 @@ function ListBody({ config, userId }: { config: FilterableChannelConfig; userId:
   const client = useApiClient();
   const cancelInvoice = useCallback(
     async (invoice: SalesInvoice) => {
-      await cancelSalesInvoice(client, invoice.id);
+      await cancelSalesInvoice(client, invoice.id, config.channel);
       retry();
     },
-    [client, retry],
+    [client, retry, config.channel],
   );
+
+  // A cancel can empty the last page (an invoice leaves "Có công nợ"): go to the last page that has rows (D17-4).
+  const loadedTotal = status === "success" && data ? toNumber(data.totalCount) : 0;
+  const lastPage = Math.ceil(loadedTotal / PAGE_SIZE);
+  if (status === "success" && data && page > 1 && data.items.length === 0 && loadedTotal > 0 && lastPage < page) {
+    setPage(lastPage);
+  }
 
   function apply(next: SalesInvoiceFilterState) {
     setFilters(next);

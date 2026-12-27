@@ -75,7 +75,7 @@ let cancelHandler: (id: string) => Response;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 const cancelCalls = () =>
-  fetchMock.mock.calls.filter(([u, init]) => String(u).endsWith("/cancel") && (init as RequestInit)?.method === "POST");
+  fetchMock.mock.calls.filter(([u, init]) => new URL(String(u), "http://x").pathname.endsWith("/cancel") && (init as RequestInit)?.method === "POST");
 const listCalls = () =>
   fetchMock.mock.calls.filter(([u]) => new URL(String(u), "http://x").pathname === "/api/v1/sales-invoices");
 

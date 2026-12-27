@@ -34,6 +34,15 @@ const CANCEL_ACTION = "Hủy hóa đơn";
 const CANCELLED_MARK = "Đã hủy";
 const CANCEL_CONFIRM = (n: string) => `Bạn có chắc muốn hủy hóa đơn ${n}? Hàng sẽ được trả lại kho của cửa hàng bán.`;
 
+/** The confirmation text; a channel with `cancelPaidNotice` adds it when money was received (D17-3, AC-022-88). */
+function cancelMessageText(config: SalesChannelConfig, invoice: SalesInvoice): string {
+  const base = CANCEL_CONFIRM(String(invoice.number));
+  const notice = config.labels.cancelPaidNotice;
+  const paid = toNumber(invoice.paidAmount);
+  if (!notice || !(paid > 0)) return base;
+  return `${base} ${notice.replace("{amount}", formatAmount(paid))}`;
+}
+
 /** Vietnamese text by status; ApiError.message is the English problem title. */
 function cancelMessage(e: ApiError): string {
   const code = (e.problem as ({ code?: string } | undefined))?.code;
@@ -180,7 +189,7 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
     {confirming && (
       <ConfirmDialog
         title={CANCEL_ACTION}
-        message={CANCEL_CONFIRM(String(confirming.number))}
+        message={cancelMessageText(config, confirming)}
         confirmLabel={CANCEL_ACTION}
         pending={pending}
         error={actionError}

@@ -8,7 +8,8 @@
  * is compared; the result is read back as numbers and `exact` says whether every figure is a safe
  * integer (otherwise Lưu is refused with "Số tiền quá lớn").
  */
-import type { PosInvoice } from "./pos-state";
+import { businessToday } from "@/lib/format/date";
+import type { PaymentPolicy, PosInvoice } from "./pos-state";
 
 export type DiscountType = "amount" | "percent";
 
@@ -22,7 +23,8 @@ export const MAX_QUANTITY = 999_999;
 export const MAX_NOTE_LENGTH = 500;
 
 export interface CalcLineInput {
-  unitPrice: number;
+  /** `null` (no price) counts as 0; the save is blocked separately (`validateInvoice`). */
+  unitPrice: number | null;
   quantity: number;
   discount: Discount | null;
 }
@@ -103,7 +105,7 @@ export function computeInvoice(lines: CalcLineInput[], invoiceDiscount: Discount
 
   // Step 1: per line.
   for (const l of lines) {
-    const g = BigInt(l.unitPrice) * BigInt(l.quantity);
+    const g = BigInt(l.unitPrice ?? 0) * BigInt(l.quantity);
     const d = discountAmount(g, l.discount);
     goods.push(g);
     lineDiscount.push(d.amount);
@@ -181,16 +183,36 @@ export function parsePercent(text: string): number | null {
   return Number(t.replace(",", "."));
 }
 
-/** What the customer hands over: cash defaults to nothing, a non-cash method defaults to the total. */
-export function effectivePaid(invoice: Pick<PosInvoice, "paymentMethod" | "customerPaid">, total: number): number {
+/**
+ * What the customer hands over. "full" (default): cash defaults to nothing and a non-cash method
+ * to the total. "partial" (wholesale, AC-022-53): an empty field is 0 for every method.
+ */
+export function effectivePaid(
+  invoice: Pick<PosInvoice, "paymentMethod" | "customerPaid">,
+  total: number,
+  policy: PaymentPolicy = "full",
+): number {
   if (invoice.customerPaid !== null) return invoice.customerPaid;
+  if (policy === "partial") return 0;
   return invoice.paymentMethod === "cash" ? 0 : total;
 }
 
-/** Tiền thừa (BR-075): only a cash sale gives change. */
-export function changeAmount(invoice: Pick<PosInvoice, "paymentMethod" | "customerPaid">, total: number): number {
+/** Tiền thừa (BR-075, BR-106): only a cash sale gives change, never negative. */
+export function changeAmount(
+  invoice: Pick<PosInvoice, "paymentMethod" | "customerPaid">,
+  total: number,
+  policy: PaymentPolicy = "full",
+): number {
   if (invoice.paymentMethod !== "cash") return 0;
-  return Math.max(0, effectivePaid(invoice, total) - total);
+  return Math.max(0, effectivePaid(invoice, total, policy) - total);
+}
+
+/** Còn nợ of a "partial" policy: what is still owed, never negative (AC-022-58). */
+export function balanceAmount(
+  invoice: Pick<PosInvoice, "paymentMethod" | "customerPaid">,
+  total: number,
+): number {
+  return Math.max(0, total - effectivePaid(invoice, total, "partial"));
 }
 
 export type SaveErrorCode =
@@ -200,7 +222,13 @@ export type SaveErrorCode =
   | "paidShort"
   | "paidExact"
   | "tooLarge"
-  | "discountOver";
+  | "discountOver"
+  | "priceMissing"
+  | "needCustomer"
+  | "paidOver"
+  | "contractNumberTooLong"
+  | "contractDateFuture"
+  | "contractDateInvalid";
 
 export interface SaveErrors {
   lines?: SaveErrorCode;
@@ -211,10 +239,28 @@ export interface SaveErrors {
   /** A line discount no longer fits its Tiền hàng. */
   lineDiscount?: SaveErrorCode;
   amount?: SaveErrorCode;
+  /** Product ids of the lines without a price (AC-022-38). */
+  missingPrice?: string[];
+  /** A balance with no customer (AC-022-48). */
+  customerId?: SaveErrorCode;
+  contractNumber?: SaveErrorCode;
+  contractDate?: SaveErrorCode;
 }
 
-/** Client-side checks run when Lưu is pressed; the server repeats all of them (AC-021-63, -64, -75, -80). */
-export function validateInvoice(invoice: PosInvoice, calc: CalcResult): SaveErrors {
+export const MAX_CONTRACT_NUMBER_LENGTH = 100;
+
+export interface ValidateOptions {
+  /** Default "full". */
+  paymentPolicy?: PaymentPolicy;
+  /** Check Số PO - Hợp đồng and Ngày ký hợp đồng. */
+  contractFields?: boolean;
+  /** Business date `yyyy-MM-dd` (Vietnam); default today. */
+  today?: string;
+}
+
+/** Client-side checks run when Lưu is pressed; the server repeats all of them (AC-021-63, -64, -75, -80, AC-022-38..50). */
+export function validateInvoice(invoice: PosInvoice, calc: CalcResult, options: ValidateOptions = {}): SaveErrors {
+  const policy = options.paymentPolicy ?? "full";
   const errors: SaveErrors = {};
   if (invoice.lines.length === 0) errors.lines = "noLines";
   if (!invoice.salespersonUserId) errors.salespersonUserId = "noSalesperson";
@@ -223,12 +269,27 @@ export function validateInvoice(invoice: PosInvoice, calc: CalcResult): SaveErro
   if (calc.invoiceDiscountInvalid) errors.invoiceDiscount = "discountOver";
   if (calc.lines.some((l) => l.discountInvalid)) errors.lineDiscount = "discountOver";
 
+  // A blank price is never replaced by another price field; `0` is a price (AC-022-38).
+  const missing = invoice.lines.filter((l) => l.unitPrice === null).map((l) => l.productId);
+  if (missing.length > 0) errors.missingPrice = missing;
+
   if (invoice.lines.length > 0) {
-    const paid = effectivePaid(invoice, calc.totalAmount);
-    if (invoice.paymentMethod === "cash") {
+    const paid = effectivePaid(invoice, calc.totalAmount, policy);
+    if (policy === "partial") {
+      if (invoice.paymentMethod !== "cash" && paid > calc.totalAmount) errors.customerPaid = "paidOver";
+      else if (paid < calc.totalAmount && invoice.customer.loaded === null) errors.customerId = "needCustomer";
+    } else if (invoice.paymentMethod === "cash") {
       if (paid < calc.totalAmount) errors.customerPaid = "paidShort";
     } else if (paid !== calc.totalAmount) {
       errors.customerPaid = "paidExact";
+    }
+  }
+
+  if (options.contractFields) {
+    if (invoice.contractNumber.trim().length > MAX_CONTRACT_NUMBER_LENGTH) errors.contractNumber = "contractNumberTooLong";
+    if (invoice.contractDateBad) errors.contractDate = "contractDateInvalid";
+    else if (invoice.contractDate !== "" && invoice.contractDate > (options.today ?? businessToday())) {
+      errors.contractDate = "contractDateFuture";
     }
   }
   return errors;

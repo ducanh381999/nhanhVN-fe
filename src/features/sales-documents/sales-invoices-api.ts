@@ -33,11 +33,15 @@ export async function listCustomerTagOptions(client: ApiClient): Promise<Referen
   return res.items.map((t) => ({ id: t, name: t }));
 }
 
-/** EP-063: cancel a saved invoice and return its stock. 200 returns the invoice with status "cancelled". */
-export function cancelSalesInvoice(client: ApiClient, id: string): Promise<SalesInvoice> {
-  return client.request<SalesInvoice>(`/api/v1/sales-invoices/${encodeURIComponent(id)}/cancel`, {
-    method: "POST",
-  });
+/**
+ * EP-063 (contract v4): cancel a saved invoice and return its stock. 200 returns the invoice with status
+ * "cancelled". `channel` is always sent, for every setting; an invoice of another channel answers 404.
+ */
+export function cancelSalesInvoice(client: ApiClient, id: string, channel: string): Promise<SalesInvoice> {
+  return client.request<SalesInvoice>(
+    `/api/v1/sales-invoices/${encodeURIComponent(id)}/cancel${buildQuery({ channel })}`,
+    { method: "POST" },
+  );
 }
 
 export function listSalesInvoices(

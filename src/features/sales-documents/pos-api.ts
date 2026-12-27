@@ -9,6 +9,7 @@ import { toNumber } from "@/lib/format/number";
 import { effectivePaid, type CalcResult } from "./calc";
 import {
   readNullableNumber,
+  type PaymentPolicy,
   type PosInvoice,
   type PosProductInput,
   type StockUpdate,
@@ -52,8 +53,10 @@ export function buildCreateRequest(
   calc: CalcResult,
   depotId: string,
   channel: string | undefined,
+  options: { paymentPolicy?: PaymentPolicy; contractFields?: boolean } = {},
 ): Omit<CreateRequest, "requestId"> {
   const note = invoice.note.trim();
+  const contractNumber = invoice.contractNumber.trim();
   return {
     // No channel in the setting: the field is left out and the server answers 400 `errors.channel`.
     channel,
@@ -61,13 +64,18 @@ export function buildCreateRequest(
     customerId: invoice.customer.loaded?.id ?? null,
     salespersonUserId: invoice.salespersonUserId,
     paymentMethod: invoice.paymentMethod,
-    customerPaid: effectivePaid(invoice, calc.totalAmount),
+    customerPaid: effectivePaid(invoice, calc.totalAmount, options.paymentPolicy),
     invoiceDiscount: invoice.invoiceDiscount,
     note: note === "" ? null : note,
+    // Without the setting both keys are left out; a blank number or date is sent as null (stored as empty).
+    ...(options.contractFields
+      ? { contractNumber: contractNumber === "" ? null : contractNumber, contractDate: invoice.contractDate || null }
+      : {}),
     expectedTotalAmount: calc.totalAmount,
     lines: invoice.lines.map((l) => ({
       productId: l.productId,
       quantity: l.quantity,
+      // The screen refuses a null price before it builds a request; null here is never sent in practice.
       unitPrice: l.unitPrice,
       vatRate: l.vatRate,
       discount: l.discount ?? null,
@@ -136,14 +144,15 @@ export function classifySaveError(err: unknown): SaveFailure {
 }
 
 /** Converts a search result to the shape the invoice reducer takes, at the channel's price field. */
-export function toPosProduct(p: SalesProduct, priceField: "sellPrice"): PosProductInput {
+export function toPosProduct(p: SalesProduct, priceField: "sellPrice" | "wholesalePrice"): PosProductInput {
   return {
     id: p.id,
     code: p.code,
     name: p.name,
     imageFileId: p.imageFileId,
     imageUrl: p.imageUrl,
-    unitPrice: toNumber(p[priceField]),
+    // A blank price stays blank: never fall back to another price field (BR-102, AC-022-38).
+    unitPrice: readNullableNumber(p[priceField]),
     vatRate: readNullableNumber(p.saleVatRate),
     stock: { status: "known", tracked: p.stockTracked, available: readNullableNumber(p.qtyAvailable) },
   };

@@ -21,6 +21,11 @@ import { toNumber } from "@/lib/format/number";
 export const SEARCH_DEBOUNCE_MS = 250;
 const MAX_QUERY = 100;
 
+/** A blank wholesale price is shown as a dash; no other price field replaces it. */
+function shownPrice(v: number | string | null): string {
+  return v === null ? "—" : formatAmount(v);
+}
+
 type Outcome = { key: string; status: "success"; items: SalesProduct[] } | { key: string; status: "error" };
 
 export interface ProductSearchBoxProps {
@@ -187,7 +192,7 @@ export function ProductSearchBox({ labels, priceField = DEFAULT_PRICE_FIELD, dep
                 <span className="shrink-0 text-right">
                   {p.sellable ? (
                     <>
-                      <span className="block font-mono tabular-nums">{formatAmount(p[priceField])}</span>
+                      <span className="block font-mono tabular-nums">{shownPrice(p[priceField])}</span>
                       <span className="block text-xs text-text-2">
                         {labels.stockLabel}:{" "}
                         <span className="font-mono tabular-nums">
