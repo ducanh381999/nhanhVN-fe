@@ -148,9 +148,9 @@ async function setValue(target: Locator, value: string): Promise<void> {
 
 /** The ring is drawn (a 2 px box-shadow, as `focus-visible:ring-2` makes it) on the element that has keyboard focus now. */
 async function expectDrawnRing(target: Locator, label: string): Promise<void> {
-  const shadow = await target.evaluate((el) => getComputedStyle(el).boxShadow);
-  expect(shadow, `${label}: no ring is drawn on the focused element`).not.toBe("none");
-  expect(shadow, `${label}: the drawn ring is not 2 px wide`).toContain("2px");
+  const read = () => target.evaluate((el) => getComputedStyle(el).boxShadow);
+  await expect.poll(read, { message: `${label}: no ring is drawn on the focused element` }).not.toBe("none");
+  await expect.poll(read, { message: `${label}: the drawn ring is not 2 px wide` }).toContain("2px");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -724,8 +724,10 @@ test.describe("category list with stubbed data (T-271)", () => {
     await expect(items).toHaveText(["Kích hoạt", "Ngừng hoạt động", "Xóa"]);
     await expectDrawnRing(items.nth(0), "bulk menu item Kích hoạt");
     await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
     await expectDrawnRing(items.nth(1), "bulk menu item Ngừng hoạt động");
     await page.keyboard.press("ArrowDown");
+    await expect(items.nth(2)).toBeFocused();
     await expectDrawnRing(items.nth(2), "bulk menu item Xóa");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
