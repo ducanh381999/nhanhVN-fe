@@ -281,6 +281,14 @@ describe("paymentPolicy: partial (AC-022-47, -48, -53, -56..58)", () => {
     expect(posts).toHaveLength(0);
   });
 
+  it("F-256: the 'Chọn khách hàng khi còn công nợ' message goes away once a customer is loaded", async () => {
+    await setup();
+    await userEvent.click(save());
+    expect(await screen.findByText("Chọn khách hàng khi còn công nợ")).toBeInTheDocument();
+    await loadCustomer();
+    expect(screen.queryByText("Chọn khách hàng khi còn công nợ")).toBeNull();
+  });
+
   it("paid in full with no customer is a walk-in sale", async () => {
     await setup();
     await fillPaid();
@@ -487,6 +495,21 @@ describe("contractFields (AC-022-46, -49, -50)", () => {
     await userEvent.click(save());
     expect(await screen.findByText("Ngày ký hợp đồng không hợp lệ.")).toBeInTheDocument();
     expect(posts).toHaveLength(0);
+  });
+
+  it("F-255: a stale 'bad' flag does not block the save once the input is no longer badInput (AC-022-50)", async () => {
+    await setup();
+    await fillPaid();
+    const input = contractDate();
+    // Half-typed: the change event stores the flag; the input then reports badInput.
+    Object.defineProperty(input, "validity", { value: { badInput: true }, configurable: true });
+    fireEvent.change(input, { target: { value: "" } });
+    // The user deletes the half-typed date with the keyboard: no change event fires, the flag stays stale.
+    Object.defineProperty(input, "validity", { value: { badInput: false }, configurable: true });
+    await userEvent.click(save());
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ contractDate: null });
+    expect(screen.queryByText("Ngày ký hợp đồng không hợp lệ.")).toBeNull();
   });
 
   it("off (retail): no contract fields and no contract keys in the request", async () => {

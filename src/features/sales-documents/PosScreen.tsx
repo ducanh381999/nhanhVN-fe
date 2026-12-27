@@ -329,7 +329,8 @@ function InvoicePanel({
       return;
     }
     // A half-typed or impossible date has an empty value: ask the input itself (AC-022-50).
-    const dateBad = view.contractDateBad || (contractDateRef.current?.validity.badInput ?? false);
+    // The stored flag can be stale (typed, then deleted by keyboard: no change event), so it is not read here.
+    const dateBad = contractDateRef.current?.validity.badInput ?? false;
     const errors = validateInvoice({ ...view, contractDateBad: dateBad }, calc, {
       paymentPolicy: config.paymentPolicy,
       contractFields: config.contractFields,
@@ -496,6 +497,12 @@ function InvoicePanel({
                 }}
                 onLoaded={(customer) => {
                   setNotice((n) => (n?.message === CUSTOMER_UNSAVED ? null : n));
+                  // "Chọn khách hàng khi còn công nợ" no longer applies once a customer is loaded (F-256).
+                  setPanelErrors((e) => {
+                    if (!e.customerId) return e;
+                    const { customerId: _gone, ...rest } = e;
+                    return rest;
+                  });
                   dispatch({ type: "customerLoaded", customer });
                 }}
                 onClear={() => {

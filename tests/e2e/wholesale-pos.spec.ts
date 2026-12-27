@@ -232,6 +232,20 @@ test.describe("wholesale create screen with stubbed data (T-351)", () => {
     expect(stub.posted[0]).toMatchObject({ contractNumber: "PO-2026/17", contractDate: "2020-01-01", customerPaid: 2480000 });
   });
 
+  test("a date typed then deleted with the keyboard saves as no date (AC-022-50, F-255)", async ({ page }) => {
+    await openNew(page);
+    await pick(page, "Uomo");
+    await page.getByRole("button", { name: "Điền đủ Tổng thanh toán" }).click();
+    const date = page.getByLabel("Ngày ký hợp đồng");
+    await date.click();
+    await page.keyboard.type("12"); // the month segment only: badInput, empty value
+    await page.keyboard.press("Backspace"); // segment cleared: no change event, the input is empty again
+    await page.getByRole("button", { name: "Lưu (F9)" }).click();
+    await expect(page.getByText("Đã lưu hóa đơn số 2610.")).toBeVisible();
+    await expect(page.getByText("Ngày ký hợp đồng không hợp lệ.")).toHaveCount(0);
+    expect(stub.posted[0]).toMatchObject({ contractDate: null });
+  });
+
   test("warns before leaving an invoice with lines (AC-022-79)", async ({ page }) => {
     await openNew(page);
     await pick(page, "Uomo");
