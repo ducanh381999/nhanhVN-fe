@@ -44,6 +44,7 @@ export function listSalesInvoices(
   client: ApiClient,
   query: SalesInvoiceQuery,
 ): Promise<SalesInvoiceListPage> {
+  // `characteristic` is left out by buildQuery when the tab has none (undefined or empty).
   const qs = buildQuery({ ...query });
   return client.request<SalesInvoiceListPage>(`/api/v1/sales-invoices${qs}`);
 }

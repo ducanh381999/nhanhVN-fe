@@ -22,13 +22,15 @@ export interface QuickFilterBarProps {
   onApply: (next: SalesInvoiceFilterState) => void;
   /** Opens the advanced drawer. Without it the arrow of "Lọc" is shown but disabled. */
   onOpenDrawer?: () => void;
+  /** Characteristic of the active tab. With the setting's caption and options it shows the select, never empty. */
+  characteristic?: string;
 }
 
 /**
  * Quick filters of the list. The store is the shared header selector state (BR-061); the other
  * fields are drafted here and applied together by "Lọc" (BR-063).
  */
-export function QuickFilterBar({ config, applied, onApply, onOpenDrawer }: QuickFilterBarProps) {
+export function QuickFilterBar({ config, applied, onApply, onOpenDrawer, characteristic }: QuickFilterBarProps) {
   const { labels } = config;
   const { depotId, setDepotId, depots, status: depotsStatus } = useDepotFilter();
   const [draft, setDraft] = useState<SalesInvoiceFilterState>(applied);
@@ -37,6 +39,8 @@ export function QuickFilterBar({ config, applied, onApply, onOpenDrawer }: Quick
   const numberErrorId = useId();
   const customerId = useId();
   const productId = useId();
+  const characteristicId = useId();
+  const characteristicLabel = labels.characteristic;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -115,20 +119,36 @@ export function QuickFilterBar({ config, applied, onApply, onOpenDrawer }: Quick
         />
       </div>
 
-      <div className={`${field} w-48`}>
-        <label htmlFor={productId} className={caption}>
-          {labels.productFilter}
-        </label>
-        <input
-          id={productId}
-          type="text"
-          maxLength={100}
-          autoComplete="off"
-          value={draft.product}
-          className={inputClasses("md")}
-          onChange={(e) => setDraft({ ...draft, product: e.target.value })}
-        />
-      </div>
+      {config.showProductQuickFilter !== false && (
+        <div className={`${field} w-48`}>
+          <label htmlFor={productId} className={caption}>
+            {labels.productFilter}
+          </label>
+          <input
+            id={productId}
+            type="text"
+            maxLength={100}
+            autoComplete="off"
+            value={draft.product}
+            className={inputClasses("md")}
+            onChange={(e) => setDraft({ ...draft, product: e.target.value })}
+          />
+        </div>
+      )}
+
+      {/* One value, the active tab's: there is no empty choice, so it cannot be cleared (BR-097). */}
+      {characteristicLabel && characteristic && (
+        <div className={`${field} w-48`}>
+          <label htmlFor={characteristicId} className={caption}>
+            {characteristicLabel}
+          </label>
+          <Select
+            id={characteristicId}
+            options={[{ value: characteristic, label: config.characteristicOptions?.[characteristic] ?? characteristic }]}
+            value={characteristic}
+          />
+        </div>
+      )}
 
       {/* Split button: the main part applies the quick filters, the arrow opens the drawer. */}
       <div className="mt-6 flex">

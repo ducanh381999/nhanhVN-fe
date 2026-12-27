@@ -44,8 +44,20 @@ export interface SalesChannelLabels {
   productFilter: string;
   rangeLabel: string;
   tableName: string;
+  /** Text of the empty panel, or of the banner when `emptyResult` is "banner". */
   emptyTitle: string;
   loadError: string;
+  /** Caption of the select that shows the characteristic of the active tab (needs `characteristicOptions`). */
+  characteristic?: string;
+}
+
+/** One tab of the list. A tab with a `characteristic` sends it on EP-057 while it is active. */
+export interface ListTab {
+  key: string;
+  label: string;
+  characteristic?: string;
+  /** Shown but not usable; carries the "unsupported" hint. */
+  disabled?: boolean;
 }
 
 /** Product price fields a channel can sell at (a key of the EP-059 product). */
@@ -84,6 +96,24 @@ export interface SalesChannelConfig {
   filterFields?: FilterFieldSchema[];
   /** Wording of the create screen. */
   pos: PosLabels;
+
+  // List differences (technical-design §25.6, ADR-033 D-1). All optional; absent = the default list.
+  /** Tabs of the list. Default: `labels.tabAll` (active) and `labels.tabConfirmPayment` (disabled). */
+  tabs?: ListTab[];
+  /** Text of the select "characteristic" by characteristic value. Needed with `labels.characteristic`. */
+  characteristicOptions?: Record<string, string>;
+  /** Show the quick filter on products. Default true. */
+  showProductQuickFilter?: boolean;
+  /** What an empty result looks like: "panel" (default) or a banner above the table, header kept. */
+  emptyResult?: "panel" | "banner";
+  /** "Thêm mới" opens the create screen. Default true; false shows it disabled. */
+  createEnabled?: boolean;
+  /** Show the chevron beside "Thêm mới", always disabled. Default false. */
+  createMenu?: boolean;
+  /** The row action cancels the invoice. Default true; false shows it disabled. */
+  rowCancelEnabled?: boolean;
+  /** Keep tab, applied filters and page in memory while the create screen is open (ADR-033 D-4). Default false. */
+  keepListState?: boolean;
 }
 
 /** The create-screen part of a setting, for the screen that takes it as a prop. */

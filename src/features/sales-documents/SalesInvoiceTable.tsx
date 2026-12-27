@@ -65,6 +65,8 @@ export interface SalesInvoiceTableProps {
 
 export function SalesInvoiceTable({ config, status, items, error, onRetry, onCancelInvoice }: SalesInvoiceTableProps) {
   const { labels, listColumns } = config;
+  // `rowCancelEnabled` false keeps the action visible but disabled (as a read-only table).
+  const cancelHandler = config.rowCancelEnabled === false ? undefined : onCancelInvoice;
   const [confirming, setConfirming] = useState<SalesInvoice | null>(null);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -114,7 +116,8 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
     );
   }
 
-  if (status === "success" && items.length === 0) {
+  const banner = status === "success" && items.length === 0 && config.emptyResult === "banner";
+  if (status === "success" && items.length === 0 && !banner) {
     return (
       <div className="rounded-card border border-line bg-surface-card">
         <EmptyState icon={<FileSearch strokeWidth={1.5} className="size-5" />} title={labels.emptyTitle} />
@@ -127,6 +130,8 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
 
   return (
     <>
+    {/* AC-022-27: the banner sits above the table; the header stays and the body is empty. */}
+    {banner && <Alert variant="warning">{labels.emptyTitle}</Alert>}
     <Table label={name} aria-busy={loading || undefined}>
       <caption className="sr-only">{name}</caption>
       <THead>
@@ -160,7 +165,7 @@ export function SalesInvoiceTable({ config, status, items, error, onRetry, onCan
             config={config}
             invoice={invoice}
             onCancel={
-              onCancelInvoice
+              cancelHandler
                 ? () => {
                     setActionError(null);
                     setStale(false);

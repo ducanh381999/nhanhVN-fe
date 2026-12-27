@@ -35,6 +35,9 @@ function invoice(n: number, status: "completed" | "cancelled"): SalesInvoice {
     paymentMethod: "cash",
     paidAmount: 1000,
     note: null,
+    balanceAmount: 0,
+    contractNumber: null,
+    contractDate: null,
     cancelledAt: done ? null : "2026-12-26T05:00:00.000Z",
     lines: [
       {

@@ -43,6 +43,9 @@ function makeInvoice(number: number): SalesInvoice {
     paymentMethod: "cash",
     paidAmount: 1000,
     note: null,
+    balanceAmount: 0,
+    contractNumber: null,
+    contractDate: null,
     cancelledAt: null,
     lines: [
       {
