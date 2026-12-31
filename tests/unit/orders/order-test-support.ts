@@ -107,7 +107,20 @@ export function pageOf(
 export const problem = (status: number, traceId = "00-trace-00") =>
   json({ type: "", title: "Server error", status, traceId }, status);
 
+export const CATEGORY_ID = "0193c000-0000-7000-8000-000000000001";
+export const RETAIL_CHANNEL_ID = "0194a000-0000-7000-8000-000000000001";
+export const WHOLESALE_CHANNEL_ID = "0194a000-0000-7000-8000-000000000002";
+
+/** What a user who never changed a star has (orders contract, "Favorite filters"). */
+export const INITIAL_FAVORITES = ["status", "label", "salesChannel", "orderSource"] as const;
+
 type Answer = (url: URL) => Response | Promise<Response>;
+
+/** One EP-065 (PUT) or EP-066 (DELETE) request the screen made. */
+export interface FavoriteWrite {
+  method: string;
+  key: string;
+}
 
 export interface ApiStub {
   fetchMock: ReturnType<typeof vi.fn>;
@@ -117,11 +130,30 @@ export interface ApiStub {
   depots: Answer;
   /** The answer to EP-027 (statuses). */
   statuses: Answer;
+  /** The answer to EP-064 (the marked filters); by default the server's list below. */
+  favorites: Answer;
+  /**
+   * The answer to EP-065 and EP-066. By default it changes `serverFavorites` as the backend does (append
+   * when absent, remove when present) and answers with the whole list.
+   */
+  favoriteWrite: (write: FavoriteWrite) => Response | Promise<Response>;
+  /** The server's list of marked fields, as EP-064 reads it. */
+  serverFavorites: string[];
+  /** The answers to EP-009, EP-062 and EP-028, the lists the drawer fills its selects from. */
+  categories: Answer;
+  customerTags: Answer;
+  channels: Answer;
   listCalls: () => URL[];
   /** The query of the last EP-025 request. */
   lastList: () => URLSearchParams;
   statusCalls: () => URL[];
+  /** Every EP-064 request. */
+  favoriteReads: () => URL[];
+  /** Every EP-065 and EP-066 request, in order. */
+  favoriteWrites: () => FavoriteWrite[];
 }
+
+const FAVORITES_PATH = "/api/v1/orders/filter-favorites";
 
 /** Stubs `fetch` for the screen; call `vi.unstubAllGlobals()` afterwards. */
 export function stubApi(): ApiStub {
@@ -130,20 +162,50 @@ export function stubApi(): ApiStub {
     list: () => pageOf([makeOrder(2609)], 1),
     depots: () => json({ items: DEPOTS }),
     statuses: () => json({ items: STATUSES }),
+    serverFavorites: [...INITIAL_FAVORITES],
+    favorites: () => json({ items: [...stub.serverFavorites] }),
+    favoriteWrite: ({ method, key }) => {
+      if (method === "PUT" && !stub.serverFavorites.includes(key)) stub.serverFavorites.push(key);
+      if (method === "DELETE") stub.serverFavorites = stub.serverFavorites.filter((k) => k !== key);
+      return json({ items: [...stub.serverFavorites] });
+    },
+    categories: () => json({ items: [{ id: CATEGORY_ID, code: "NH", name: "Nước hoa", parentId: null }] }),
+    customerTags: () => json({ items: ["VIP", "Sỉ"] }),
+    channels: () =>
+      json({
+        items: [
+          { id: RETAIL_CHANNEL_ID, code: "RETAIL", name: "Bán lẻ" },
+          { id: WHOLESALE_CHANNEL_ID, code: "WHOLESALE", name: "Bán sỉ" },
+        ],
+      }),
     listCalls: () => callsTo("/api/v1/orders"),
     lastList: () => stub.listCalls().at(-1)!.searchParams,
     statusCalls: () => callsTo("/api/v1/order-statuses"),
+    favoriteReads: () => callsTo(FAVORITES_PATH),
+    favoriteWrites: () =>
+      stub.fetchMock.mock.calls
+        .map(([u, init]) => ({ url: new URL(String(u), "http://x"), method: String((init as RequestInit | undefined)?.method ?? "GET") }))
+        .filter(({ url }) => url.pathname.startsWith(`${FAVORITES_PATH}/`))
+        .map(({ url, method }) => ({ method, key: decodeURIComponent(url.pathname.slice(FAVORITES_PATH.length + 1)) })),
   };
   function callsTo(path: string): URL[] {
     return stub.fetchMock.mock.calls
       .map(([u]) => new URL(String(u), "http://x"))
       .filter((u) => u.pathname === path);
   }
-  stub.fetchMock.mockImplementation(async (input: unknown) => {
+  stub.fetchMock.mockImplementation(async (input: unknown, init?: RequestInit) => {
     const url = new URL(String(input), "http://x");
     if (url.pathname === "/api/v1/depots") return stub.depots(url);
     if (url.pathname === "/api/v1/orders") return stub.list(url);
     if (url.pathname === "/api/v1/order-statuses") return stub.statuses(url);
+    if (url.pathname === FAVORITES_PATH) return stub.favorites(url);
+    if (url.pathname.startsWith(`${FAVORITES_PATH}/`)) {
+      const key = decodeURIComponent(url.pathname.slice(FAVORITES_PATH.length + 1));
+      return stub.favoriteWrite({ method: String(init?.method ?? "GET"), key });
+    }
+    if (url.pathname === "/api/v1/categories") return stub.categories(url);
+    if (url.pathname === "/api/v1/customer-tags") return stub.customerTags(url);
+    if (url.pathname === "/api/v1/sales-channels") return stub.channels(url);
     return json({ title: "not found", status: 404 }, 404);
   });
   vi.stubGlobal("fetch", stub.fetchMock);

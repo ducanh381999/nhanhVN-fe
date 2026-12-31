@@ -5,8 +5,10 @@
  * BR-122; AC-023-15..23). Ngày tạo, Cửa hàng, ID, Trạng thái, Khách hàng and Sản phẩm are drafted
  * here and applied together by "Lọc" from page 1. Hãng vận chuyển and Mã vận đơn are disabled until O3
  * and are never part of the values. The store is a draft until "Lọc"; when the shared store value
- * (header selector) changes, the draft follows it. The chevron of "Lọc" is disabled until the drawer
- * exists: it is enabled by passing `onOpenDrawer`.
+ * (header selector) changes, the draft follows it. The chevron of "Lọc" opens the advanced drawer
+ * (SCR-035) through `onOpenDrawer`; without it the chevron is shown but disabled. The bar and the drawer
+ * are one filter state (BR-116): when the applied filters change, whoever changed them, the draft shows
+ * them (AC-023-29: the drawer's "Lọc" and "Xóa bộ lọc" are mirrored here).
  */
 import React, { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -57,6 +59,14 @@ export function OrderQuickFilterBar({ applied, statuses, onApply, onOpenDrawer }
   if (depotId !== seenDepotId) {
     setSeenDepotId(depotId);
     setDraft({ ...draft, depotId });
+  }
+  // The applied filters changed (this bar's "Lọc", or the drawer's "Lọc" or "Xóa bộ lọc"): the draft
+  // starts again from them. The bar is not remounted, so the chevron keeps the focus the drawer returns to.
+  const [seenApplied, setSeenApplied] = useState(applied);
+  if (applied !== seenApplied) {
+    setSeenApplied(applied);
+    setDraft(quickValuesOf(applied, depotId));
+    setErrors({});
   }
 
   const storeId = useId();

@@ -33,3 +33,6 @@ export type OrderStatusListResponse = components["schemas"]["OrderStatusListResp
 
 /** EP-028 returns the shared reference list: id, code (never null here) and name. */
 export type SalesChannelListResponse = components["schemas"]["ReferenceListResponse"];
+
+/** EP-064..EP-066: the field keys the user marked "hay dùng", in the order they were marked. */
+export type OrderFilterFavorites = components["schemas"]["FilterFavorites"];

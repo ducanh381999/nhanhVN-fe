@@ -3,9 +3,10 @@
 /**
  * OrderListScreen: the order list SCR-034 at Đơn hàng > Danh sách đơn hàng (REQ-023 phase O1,
  * technical-design §26.5 "Page"). EP-025 for the page and the tab badges, EP-027 for the status
- * select. Channel strip, nine tabs with badges, quick filters, sort on ID, paging of 50, and the
- * dashboard link (BR-129). The chevron of "Lọc" and the drawer belong to T-367.
- * AC-023-1..13, 15..24, 55..57, 72, 73, 77.
+ * select. Channel strip, nine tabs with badges, quick filters, sort on ID, paging of 50, the
+ * dashboard link (BR-129), and the advanced filter drawer SCR-035 opened by the chevron of "Lọc"
+ * (T-367). The quick bar and the drawer edit one applied filter state (BR-116).
+ * AC-023-1..13, 15..24, 25..54, 55..57, 72, 73, 77.
  *
  * Nothing about the filters goes into the URL: a name or a phone typed in a filter must not reach the
  * address bar or the history.
@@ -21,7 +22,8 @@ import { RangePagination } from "@/features/suppliers/RangePagination";
 import { toNumber } from "@/lib/format/number";
 import { useApiResource } from "@/lib/api/use-api-resource";
 import { ChannelStrip } from "./ChannelStrip";
-import { OrderQuickFilterBar } from "./OrderQuickFilterBar";
+import { OrderFilterDrawer } from "./OrderFilterDrawer";
+import { OrderQuickFilterBar, type OrderStatusCatalogue } from "./OrderQuickFilterBar";
 import { OrderTable } from "./OrderTable";
 import { ORDER_TABS, OrderTabs, statusGroupOfTab, type OrderTabKey } from "./OrderTabs";
 import {
@@ -94,6 +96,7 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
   const [page, setPage] = useState(1);
   // Pressing "Lọc" again with the same values reloads the list.
   const [revision, setRevision] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   // Back to page 1 when the store changes, whoever changed it (previous-value pattern, as in the retail list).
   const [prevDepotId, setPrevDepotId] = useState(depotId);
   if (depotId !== prevDepotId) {
@@ -107,6 +110,11 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
     JSON.stringify({ query, revision }),
   );
   const statuses = useApiResource<OrderStatusListResponse>((client) => listOrderStatuses(client), "order-statuses");
+  const statusCatalogue: OrderStatusCatalogue = {
+    load: statuses.status,
+    items: statuses.data?.items ?? [],
+    retry: statuses.retry,
+  };
 
   // Badges: the counts of the last successful answer. They stay while the next page loads, so the tabs
   // do not jump, and go after a failed request or when the store changes (BR-114, §26.5).
@@ -121,6 +129,26 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
   function applyQuick(values: OrderQuickValues) {
     setDepotId(values.depotId);
     setFilters((f) => applyQuickValues(f, values));
+    setPage(1);
+    setRevision((r) => r + 1);
+  }
+
+  /** "Lọc" of the drawer: every value of both tabs, with the store, from page 1; the drawer closes. */
+  function applyDrawer(next: OrderFilterState, nextDepotId: string | null) {
+    setDepotId(nextDepotId);
+    setFilters(next);
+    setPage(1);
+    setRevision((r) => r + 1);
+    setDrawerOpen(false);
+  }
+
+  /**
+   * "Xóa bộ lọc" of the drawer: every field, the store and Ngày tạo go back to their defaults at once
+   * (ASSUMPTION A-5); the active tab, the sort and the stars stay, and the drawer stays open (BR-116).
+   */
+  function clearFilters() {
+    setDepotId(null);
+    setFilters(defaultFilterState());
     setPage(1);
     setRevision((r) => r + 1);
   }
@@ -161,8 +189,9 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="flex flex-col gap-4">
         <OrderQuickFilterBar
           applied={filters}
-          statuses={{ load: statuses.status, items: statuses.data?.items ?? [], retry: statuses.retry }}
+          statuses={statusCatalogue}
           onApply={applyQuick}
+          onOpenDrawer={() => setDrawerOpen(true)}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -234,6 +263,17 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
           onSortById={sortById}
         />
       </div>
+
+      {drawerOpen && (
+        <OrderFilterDrawer
+          applied={filters}
+          depotId={depotId}
+          statuses={statusCatalogue}
+          onApply={applyDrawer}
+          onClear={clearFilters}
+          onClose={() => setDrawerOpen(false)}
+        />
+      )}
     </PageContainer>
   );
 }

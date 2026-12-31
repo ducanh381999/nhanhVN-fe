@@ -1,10 +1,16 @@
 /**
  * Order API calls: EP-025 (orders contract v1, OpenAPI 1.13.0), EP-027 and EP-028 (products contract,
- * built by T-363). Favorite filters (EP-064..EP-066) are added with the drawer (T-367).
+ * built by T-363), and the favorite filters EP-064..EP-066 (orders contract v1, OpenAPI 1.14.0).
  */
 import type { ApiClient } from "@/lib/api/client";
 import { buildQuery } from "@/lib/api/query";
-import type { OrderListPage, OrderListQuery, OrderStatusListResponse, SalesChannelListResponse } from "./types";
+import type {
+  OrderFilterFavorites,
+  OrderListPage,
+  OrderListQuery,
+  OrderStatusListResponse,
+  SalesChannelListResponse,
+} from "./types";
 
 /**
  * EP-025: one page of the orders of every channel, with the counts of the tab badges.
@@ -23,4 +29,25 @@ export function listOrderStatuses(client: ApiClient): Promise<OrderStatusListRes
 /** EP-028: the active sales channels, ordered by name. */
 export function listSalesChannels(client: ApiClient): Promise<SalesChannelListResponse> {
   return client.request<SalesChannelListResponse>("/api/v1/sales-channels");
+}
+
+const FAVORITES = "/api/v1/orders/filter-favorites";
+
+/** EP-064: the signed-in user's marked filters in the order they were marked (a new user has four). */
+export function listFilterFavorites(client: ApiClient): Promise<OrderFilterFavorites> {
+  return client.request<OrderFilterFavorites>(FAVORITES);
+}
+
+/**
+ * EP-065: mark one field. `fieldKey` is one of the 49 keys of the contract; the answer is the whole list
+ * with the key at the end, unchanged when it was already marked. 404 for an unknown key, 422
+ * `filterNotAvailable` for a key that cannot be marked yet.
+ */
+export function markFilterFavorite(client: ApiClient, fieldKey: string): Promise<OrderFilterFavorites> {
+  return client.request<OrderFilterFavorites>(`${FAVORITES}/${encodeURIComponent(fieldKey)}`, { method: "PUT" });
+}
+
+/** EP-066: unmark one field (allowed for a field that cannot be marked); the answer is the list without it. */
+export function unmarkFilterFavorite(client: ApiClient, fieldKey: string): Promise<OrderFilterFavorites> {
+  return client.request<OrderFilterFavorites>(`${FAVORITES}/${encodeURIComponent(fieldKey)}`, { method: "DELETE" });
 }
