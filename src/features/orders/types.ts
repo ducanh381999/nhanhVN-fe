@@ -1,0 +1,35 @@
+/**
+ * Order-list types for EP-025, EP-027 and EP-028 (orders contract v1, OpenAPI 1.13.0 and later).
+ * Aliases of the generated schema; amounts are integer VND and the contract allows a digit string
+ * for int64, so they are read with `toNumber` before display.
+ */
+import type { components, operations } from "@/lib/api/schema";
+
+export type OrderListItem = components["schemas"]["OrderListItem"];
+export type OrderListLine = components["schemas"]["OrderListLine"];
+export type OrderListCustomer = components["schemas"]["OrderListCustomer"];
+export type OrderListPage = components["schemas"]["OrderListPage"];
+export type OrderTabCounts = components["schemas"]["OrderTabCounts"];
+
+/** The seven groups of ADR-022: the four tabs and the three that only "Tất cả" lists. */
+export type OrderStatusGroup = OrderListItem["statusGroup"];
+
+/** The method of `OrderListItem.paymentMethod`, without the null of an order that has none. */
+export type OrderPaymentMethod = NonNullable<OrderListItem["paymentMethod"]>;
+
+/** `-createdAt` (default), `number` (ID ascending) or `-number` (ID descending). */
+export type OrderSort = NonNullable<NonNullable<operations["ListOrders"]["parameters"]["query"]>["sort"]>;
+
+/**
+ * Query of EP-025. `number` can reach 9 223 372 036 854 775 807, beyond a JS number, so the digit
+ * string is accepted; the URL text is the same.
+ */
+export type OrderListQuery = Omit<NonNullable<operations["ListOrders"]["parameters"]["query"]>, "number"> & {
+  number?: number | string;
+};
+
+export type OrderStatusItem = components["schemas"]["OrderStatusItem"];
+export type OrderStatusListResponse = components["schemas"]["OrderStatusListResponse"];
+
+/** EP-028 returns the shared reference list: id, code (never null here) and name. */
+export type SalesChannelListResponse = components["schemas"]["ReferenceListResponse"];
