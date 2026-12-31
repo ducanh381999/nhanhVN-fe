@@ -612,6 +612,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/order-statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOrderStatuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/filter-favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOrderFilterFavorites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/filter-favorites/{fieldKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MarkOrderFilterFavorite"];
+        post?: never;
+        delete: operations["UnmarkOrderFilterFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -946,6 +1026,9 @@ export interface components {
         DepotListResponse: {
             items: components["schemas"]["DepotItemDto"][];
         };
+        FilterFavorites: {
+            items: string[];
+        };
         HealthCheckEntryResponse: {
             name?: string;
             status?: string;
@@ -986,6 +1069,89 @@ export interface components {
             accessToken: string;
             tokenType: string;
             expiresAt: string;
+        };
+        OrderListCustomer: {
+            name: string;
+            phone: null | string;
+        };
+        OrderListItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number | string;
+            createdAt: string;
+            /** Format: uuid */
+            depotId: string;
+            depotName: string;
+            /** Format: uuid */
+            channelId: string;
+            channelName: string;
+            /** Format: int32 */
+            status: number | string;
+            statusName: string;
+            /** @enum {string} */
+            statusGroup: "processing" | "stockPending" | "warehouse" | "shipping" | "completed" | "cancelled" | "returned";
+            customer: null | components["schemas"]["OrderListCustomer"];
+            stockIssued: boolean;
+            /** Format: int64 */
+            orderDiscountAmount: number | string;
+            /** Format: int64 */
+            totalAmount: number | string;
+            /** Format: int64 */
+            balanceAmount: number | string;
+            /** @enum {null|string} */
+            paymentMethod: "cash" | "bankTransfer" | "card" | "other" | null;
+            note: null | string;
+            lines: components["schemas"]["OrderListLine"][];
+        };
+        OrderListLine: {
+            /** Format: int32 */
+            lineNo: number | string;
+            /** Format: uuid */
+            productId: string;
+            productCode: string;
+            productName: string;
+            /** Format: uuid */
+            imageFileId: null | string;
+            imageUrl: null | string;
+            /** Format: int64 */
+            unitPrice: number | string;
+            /** Format: int32 */
+            quantity: number | string;
+            /** Format: int64 */
+            allocatedDiscountAmount: number | string;
+        };
+        OrderListPage: {
+            items: components["schemas"]["OrderListItem"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: uuid */
+            depotId: null | string;
+            tabCounts: components["schemas"]["OrderTabCounts"];
+        };
+        OrderStatusItem: {
+            /** Format: int32 */
+            code: number | string;
+            name: string;
+            group: string;
+            groupName: string;
+        };
+        OrderStatusListResponse: {
+            items: components["schemas"]["OrderStatusItem"][];
+        };
+        OrderTabCounts: {
+            /** Format: int32 */
+            processing: number | string;
+            /** Format: int32 */
+            warehouse: number | string;
+            /** Format: int32 */
+            shipping: number | string;
+            /** Format: int32 */
+            stockPending: number | string;
         };
         ProblemDetails: {
             type?: string;
@@ -4292,6 +4458,304 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListOrders: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: "-createdAt" | "number" | "-number";
+                depotId?: string;
+                statusGroup?: "processing" | "stockPending" | "warehouse" | "shipping" | "completed" | "cancelled" | "returned";
+                status?: number;
+                from?: string;
+                to?: string;
+                number?: number;
+                customer?: string;
+                product?: string;
+                totalQuantityFrom?: number;
+                totalQuantityTo?: number;
+                lineQuantityFrom?: number;
+                lineQuantityTo?: number;
+                createdByName?: string;
+                salespersonName?: string;
+                companyName?: string;
+                taxCode?: string;
+                customerType?: "retail" | "wholesale";
+                characteristic?: "discount" | "debt";
+                categoryId?: string;
+                paymentMethod?: "cash" | "bankTransfer" | "card" | "other";
+                channelId?: string;
+                customerTag?: string;
+                stockIssued?: boolean;
+                note?: string;
+                completedFrom?: string;
+                completedTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderListPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOrderStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderStatusListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOrderFilterFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterFavorites"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarkOrderFilterFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterFavorites"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnmarkOrderFilterFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterFavorites"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
