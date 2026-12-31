@@ -4,13 +4,10 @@
  * FilterDrawer: SCR-030 "Tìm kiếm", drawn from the channel's field schema (ADR-030, BR-064,
  * AC-021-27..36, -38). It edits a draft copy; nothing reaches the list until "Lọc". It is mounted
  * only while open, so the draft starts from the last applied values and closing discards the draft.
- * Same modal surface and wide-drawer class pattern as the product drawer (ADR-027 D-4).
+ * The modal surface, focus handling and footer are the shared DrawerFrame (ADR-037 D-2).
  */
-import React, { useEffect, useId, useRef, useState } from "react";
-import { X } from "lucide-react";
+import React, { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ModalSurface } from "@/components/ui/dialog";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { ApiClient } from "@/lib/api/client";
@@ -18,6 +15,7 @@ import { useApiResource } from "@/lib/api/use-api-resource";
 import { useDepotFilter } from "@/features/depot-filter/useDepotFilter";
 import { ReferenceFilterField } from "@/features/products/ReferenceFilterField";
 import { DateRangeField } from "./DateRangeField";
+import { DrawerFrame } from "./DrawerFrame";
 import type { FilterableChannelConfig, FilterFieldSchema, ReferenceSource } from "./filter-fields";
 import {
   defaultFilterState,
@@ -53,14 +51,6 @@ const LOADERS: Record<ReferenceSource, (client: ApiClient) => Promise<ReferenceO
   customerTags: listCustomerTagOptions,
 };
 
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-// Wide like the product drawer, but the body scrolls and the footer stays (AC-021-28).
-const DRAWER_CLASS =
-  "inset-y-0 right-0 flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-l-panel border-l border-line bg-surface-card p-5 shadow-modal " +
-  "data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out";
-
 const LABEL = "mb-1 block text-sm font-medium text-text-2";
 const HINT = "mt-1 text-sm text-text-3";
 const ERROR = "mt-1 text-sm text-danger";
@@ -85,52 +75,10 @@ export function FilterDrawer({ config, applied, depotId, onApply, onClear, onClo
   const { labels } = config;
   const fields = config.filterFields ?? [];
   const uid = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const { depots, status: depotsStatus } = useDepotFilter();
-  // Read while rendering, before the first field takes focus: the control that opened the drawer.
-  const [opener] = useState<HTMLElement | null>(() =>
-    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
-  );
   const [draft, setDraft] = useState(applied);
   const [draftDepotId, setDraftDepotId] = useState(depotId ?? "");
   const [errors, setErrors] = useState<FilterErrors>({});
-
-  // Focus goes back to the opener as soon as the drawer unmounts.
-  useEffect(
-    () => () => {
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-    },
-    [opener],
-  );
-
-  // On the document, so Tab stays inside even when focus has left the panel.
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      const panel = panelRef.current;
-      if (e.key !== "Tab" || !panel) return;
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (!first || !last) return;
-      const active = document.activeElement;
-      const outside = !panel.contains(active);
-      if (e.shiftKey && (active === first || outside)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || outside)) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  // An open option list consumes the first Escape.
-  function requestClose() {
-    if (panelRef.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
-    onClose();
-  }
 
   function set(key: keyof SalesInvoiceFilterState, value: string) {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -265,29 +213,22 @@ export function FilterDrawer({ config, applied, depotId, onApply, onClear, onClo
   }
 
   return (
-    <ModalSurface title="Tìm kiếm" onClose={requestClose} contentClassName={DRAWER_CLASS}>
-      <div ref={panelRef} className="mt-3 flex min-h-0 flex-1 flex-col">
-        <div className="absolute right-4 top-4">
-          <IconButton
-            aria-label="Đóng bộ lọc"
-            onClick={onClose}
-            icon={<X aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-          />
-        </div>
-        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 overflow-y-auto border-t border-line px-1 py-5">
-            <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 sm:max-lg:grid-cols-2 lg:grid-cols-3">
-              {fields.map(renderField)}
-            </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-line pt-4">
-            <Button type="submit">{labels.filterApply}</Button>
-            <Button type="button" variant="secondary" onClick={clear}>
-              Xóa bộ lọc
-            </Button>
-          </div>
-        </form>
+    <DrawerFrame
+      title="Tìm kiếm"
+      onClose={onClose}
+      onSubmit={submit}
+      footer={
+        <>
+          <Button type="submit">{labels.filterApply}</Button>
+          <Button type="button" variant="secondary" onClick={clear}>
+            Xóa bộ lọc
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 sm:max-lg:grid-cols-2 lg:grid-cols-3">
+        {fields.map(renderField)}
       </div>
-    </ModalSurface>
+    </DrawerFrame>
   );
 }

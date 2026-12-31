@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Banknote, CreditCard, Ellipsis, FileSearch, Image as ImageIcon, Landmark, Wallet } from "lucide-react";
+import { Ellipsis, FileSearch } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,21 +9,14 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TBody, THead, Td, Th, Tr } from "@/components/ui/table";
 import { Tag } from "@/components/ui/tag";
-import { ProductImage } from "@/features/product-detail/ProductImage";
 import { ConfirmDialog } from "@/features/supplier-products/ConfirmDialog";
 import type { ApiError } from "@/lib/api/client";
 import type { ListColumnKey, SalesChannelConfig } from "./channel";
 import { formatAmount, formatDayMonthTime, formatDiscountPercent } from "./format";
 import { LabelChips } from "./LabelChips";
+import { PaymentAmount, ProductCell } from "./table-cells";
 import { INVOICE_CANCELLED, type SalesInvoice, type SalesInvoiceLine } from "./types";
 import { toNumber } from "@/lib/format/number";
-
-const PAYMENT: Record<string, { label: string; Icon: typeof Banknote }> = {
-  cash: { label: "Tiền mặt", Icon: Banknote },
-  bankTransfer: { label: "Chuyển khoản", Icon: Landmark },
-  card: { label: "Quẹt thẻ", Icon: CreditCard },
-  other: { label: "Khác", Icon: Wallet },
-};
 
 /** Rows have the height of their content: a line can carry a thumbnail and two text lines. */
 const ROW = "h-auto align-top";
@@ -348,7 +341,7 @@ function renderInvoiceCell(key: ListColumnKey, invoice: SalesInvoice, discount: 
     case "total":
       return formatAmount(invoice.totalAmount);
     case "payment":
-      return <PaymentCell method={invoice.paymentMethod} amount={formatAmount(invoice.paidAmount)} />;
+      return <PaymentAmount method={invoice.paymentMethod} amount={formatAmount(invoice.paidAmount)} />;
     case "note":
       return invoice.note && <span className="block whitespace-pre-wrap wrap-anywhere">{invoice.note}</span>;
     default:
@@ -361,28 +354,7 @@ function renderLineCell(key: LineColumnKey, line: SalesInvoiceLine) {
   const share = toNumber(line.allocatedDiscountAmount);
   switch (key) {
     case "product":
-      return (
-        <div className="flex items-center gap-3">
-          <ProductImage
-            fileId={line.imageFileId}
-            imageUrl={line.imageUrl}
-            alt=""
-            className="size-10 shrink-0 rounded-control object-cover"
-            placeholder={() => (
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-raised text-text-3"
-              >
-                <ImageIcon strokeWidth={1.5} className="size-5" />
-              </span>
-            )}
-          />
-          <div className="min-w-0">
-            <span className="block wrap-anywhere">{line.productName}</span>
-            <span className="block font-mono text-xs tabular-nums text-text-3">{line.productCode}</span>
-          </div>
-        </div>
-      );
+      return <ProductCell line={line} />;
     case "price":
       return (
         <>
@@ -398,15 +370,4 @@ function renderLineCell(key: LineColumnKey, line: SalesInvoiceLine) {
     case "quantity":
       return formatAmount(line.quantity);
   }
-}
-
-function PaymentCell({ method, amount }: { method: string; amount: string }) {
-  const known = PAYMENT[method] ?? PAYMENT.other;
-  return (
-    <span className="inline-flex items-center justify-end gap-2">
-      <known.Icon aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0 text-text-2" />
-      <span className="sr-only">{known.label}: </span>
-      <span>{amount}</span>
-    </span>
-  );
 }
