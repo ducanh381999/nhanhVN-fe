@@ -135,14 +135,13 @@ describe("opening the list (AC-023-1)", () => {
     expect(names.filter((n) => /carrier|tracking|vận/i.test(n))).toEqual([]);
   });
 
-  it("shows the split button Lọc with its chevron disabled until the drawer exists", async () => {
+  it("shows the split button Lọc with its chevron enabled, and opens nothing by itself (T-367: the drawer exists)", async () => {
     renderScreen();
     await loaded();
     expect(screen.getByRole("button", { name: "Lọc" })).toBeEnabled();
     const chevron = screen.getByRole("button", { name: "Bộ lọc nâng cao" });
-    expect(chevron).toBeDisabled();
-    expect(chevron).toHaveAttribute("title", "Chưa hỗ trợ");
-    await userEvent.click(chevron);
+    expect(chevron).toBeEnabled();
+    expect(chevron).not.toHaveAttribute("title");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

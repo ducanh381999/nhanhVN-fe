@@ -1,6 +1,8 @@
 /**
- * Filter state of the order list (SCR-034, REQ-023 phase O1, technical-design §26.5): the applied
- * values, the default range, the validation of the quick bar and the query of EP-025.
+ * Filter state of the order list (SCR-034 and its drawer SCR-035, REQ-023 phase O1, technical-design
+ * §26.5): the applied values, the default range, the validation of the quick bar and of the drawer, and
+ * the query of EP-025. The quick bar and the drawer edit one applied state (BR-116): the drawer keeps a
+ * text draft of every working field, and "Lọc" turns the checked draft back into this state.
  * The server stays the authority; these checks only save a round trip.
  *
  * Nothing here reads or writes the URL. A name or a phone typed in a filter would end up in the
@@ -18,6 +20,10 @@ export const MAX_RANGE_DAYS = 366;
 
 /** Server limit of the quick text filters (EP-025: 1..100). */
 const TEXT_LIMIT = 100;
+/** Largest quantity of a range end (EP-025: 0..999 999 999). */
+export const MAX_QUANTITY = 999_999_999;
+const RANGE_ORDER_MESSAGE = "Ngày bắt đầu không được sau ngày kết thúc.";
+const RANGE_LIMIT_MESSAGE = `Khoảng thời gian không quá ${MAX_RANGE_DAYS} ngày.`;
 const MAX_NUMBER = "9223372036854775807";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -150,9 +156,9 @@ export function validateQuickValues(v: OrderQuickValues): OrderQuickErrors {
   if (!ISO_DATE.test(v.from) || !ISO_DATE.test(v.to)) {
     errors.range = "Chọn ngày bắt đầu và ngày kết thúc.";
   } else if (dayNumber(v.from) > dayNumber(v.to)) {
-    errors.range = "Ngày bắt đầu không được sau ngày kết thúc.";
+    errors.range = RANGE_ORDER_MESSAGE;
   } else if (dayNumber(v.to) - dayNumber(v.from) + 1 > MAX_RANGE_DAYS) {
-    errors.range = `Khoảng thời gian không quá ${MAX_RANGE_DAYS} ngày.`;
+    errors.range = RANGE_LIMIT_MESSAGE;
   }
   const number = v.number.trim();
   if (number !== "" && !numberIsValid(number)) {
@@ -185,6 +191,125 @@ export function applyQuickValues(filters: OrderFilterState, v: OrderQuickValues)
     from: v.from,
     to: v.to,
   };
+}
+
+/** The values of the enumerated working fields, as EP-025 names them. */
+export const CUSTOMER_TYPES = ["retail", "wholesale"] as const satisfies readonly NonNullable<OrderListQuery["customerType"]>[];
+export const CHARACTERISTICS = ["discount", "debt"] as const satisfies readonly NonNullable<OrderListQuery["characteristic"]>[];
+export const PAYMENT_METHODS = ["cash", "bankTransfer", "card", "other"] as const satisfies readonly NonNullable<OrderListQuery["paymentMethod"]>[];
+
+/** What the drawer edits besides the quick values: every drawer-only key, as text. */
+export type OrderDrawerOnlyValues = Record<DrawerFilterKey, string>;
+
+/**
+ * The drawer's draft: the quick values (with the store, still a draft until "Lọc") and the text of the 18
+ * drawer-only keys. Quantities are text so a half-typed or wrong value can be shown and refused; a
+ * `stockIssued` value is "true", "false" or "".
+ */
+export type OrderDrawerDraft = OrderQuickValues & OrderDrawerOnlyValues;
+
+export interface OrderDrawerErrors extends OrderQuickErrors {
+  /** Ngày giao hàng. */
+  completedRange?: string;
+  /** Số lượng SP. */
+  totalQuantity?: string;
+  /** Số lượng 1 SP. */
+  lineQuantity?: string;
+}
+
+const QUANTITY_KEYS = ["totalQuantityFrom", "totalQuantityTo", "lineQuantityFrom", "lineQuantityTo"] as const;
+/** Limits of the typed drawer-only text (EP-025: createdByName, salespersonName, note 100; companyName 200; taxCode 20). */
+const DRAWER_TEXT_LIMITS = { createdByName: 100, salespersonName: 100, companyName: 200, taxCode: 20, note: 100 } as const;
+const QUANTITY_FORMAT_MESSAGE = "Chỉ nhập số nguyên từ 0 đến 999.999.999.";
+const QUANTITY_ORDER_MESSAGE = "Từ không được lớn hơn Đến.";
+const DATE_FORMAT_MESSAGE = "Chọn ngày hợp lệ.";
+
+/** The drawer starts from the last applied values; the store is the shared store value (BR-116, ADR-037 D-4). */
+export function drawerDraftOf(filters: OrderFilterState, depotId: string | null): OrderDrawerDraft {
+  const text = (value: string | number | boolean | undefined) => (value === undefined ? "" : String(value));
+  const only = Object.fromEntries(DRAWER_FILTER_KEYS.map((key) => [key, text(filters.drawer[key])])) as OrderDrawerOnlyValues;
+  return { ...quickValuesOf(filters, depotId), ...only };
+}
+
+/** Trim the text, cut it to the server limits and drop the spaces around a quantity. */
+export function normalizeDrawerDraft(d: OrderDrawerDraft): OrderDrawerDraft {
+  const next: OrderDrawerDraft = { ...d, ...normalizeQuickValues(d) };
+  for (const [key, limit] of Object.entries(DRAWER_TEXT_LIMITS) as [keyof typeof DRAWER_TEXT_LIMITS, number][]) {
+    next[key] = d[key].trim().slice(0, limit);
+  }
+  for (const key of QUANTITY_KEYS) next[key] = d[key].trim();
+  return next;
+}
+
+/** A quantity end: null when blank, NaN when it is not a whole number from 0 to 999 999 999. */
+function quantityOf(text: string): number | null {
+  if (text === "") return null;
+  return /^\d{1,9}$/.test(text) ? Number(text) : Number.NaN;
+}
+
+function quantityError(from: string, to: string): string | undefined {
+  const low = quantityOf(from);
+  const high = quantityOf(to);
+  if (Number.isNaN(low) || Number.isNaN(high)) return QUANTITY_FORMAT_MESSAGE;
+  if (low !== null && high !== null && low > high) return QUANTITY_ORDER_MESSAGE;
+  return undefined;
+}
+
+/** Ngày giao hàng: either end may stay blank; both given must be in order and within the limit. */
+function optionalRangeError(from: string, to: string): string | undefined {
+  if ((from !== "" && !ISO_DATE.test(from)) || (to !== "" && !ISO_DATE.test(to))) return DATE_FORMAT_MESSAGE;
+  if (from === "" || to === "") return undefined;
+  if (dayNumber(from) > dayNumber(to)) return RANGE_ORDER_MESSAGE;
+  if (dayNumber(to) - dayNumber(from) + 1 > MAX_RANGE_DAYS) return RANGE_LIMIT_MESSAGE;
+  return undefined;
+}
+
+/**
+ * What "Lọc" refuses (BR-116, AC-023-31): the quick-bar checks (ID, Ngày tạo), a quantity that is not a
+ * whole number from 0, a quantity range with Từ after Đến, and a wrong Ngày giao hàng range. Call it on a
+ * normalized draft. The drawer stays open when any message comes back.
+ */
+export function validateDrawerDraft(d: OrderDrawerDraft): OrderDrawerErrors {
+  const errors: OrderDrawerErrors = validateQuickValues(d);
+  const completed = optionalRangeError(d.completedFrom, d.completedTo);
+  if (completed) errors.completedRange = completed;
+  const total = quantityError(d.totalQuantityFrom, d.totalQuantityTo);
+  if (total) errors.totalQuantity = total;
+  const line = quantityError(d.lineQuantityFrom, d.lineQuantityTo);
+  if (line) errors.lineQuantity = line;
+  return errors;
+}
+
+function enumValue<T extends string>(allowed: readonly T[], value: string): T | undefined {
+  return allowed.find((v) => v === value);
+}
+
+/**
+ * "Lọc" of the drawer: a checked draft becomes the applied state and the store value to hand over. A blank
+ * value gives no key. An enumerated value that is not one of its list is dropped, so nothing outside the
+ * contract's values can be sent. Only the 21 working fields have a key here (RT-3).
+ */
+export function filtersFromDraft(d: OrderDrawerDraft): { filters: OrderFilterState; depotId: string | null } {
+  const drawer: OrderDrawerFilters = {};
+  if (d.completedFrom) drawer.completedFrom = d.completedFrom;
+  if (d.completedTo) drawer.completedTo = d.completedTo;
+  if (d.channelId) drawer.channelId = d.channelId;
+  if (d.categoryId) drawer.categoryId = d.categoryId;
+  if (d.customerTag) drawer.customerTag = d.customerTag;
+  for (const key of QUANTITY_KEYS) if (d[key] !== "") drawer[key] = Number(d[key]);
+  for (const key of Object.keys(DRAWER_TEXT_LIMITS) as (keyof typeof DRAWER_TEXT_LIMITS)[]) {
+    if (d[key] !== "") drawer[key] = d[key];
+  }
+  const customerType = enumValue(CUSTOMER_TYPES, d.customerType);
+  if (customerType) drawer.customerType = customerType;
+  const characteristic = enumValue(CHARACTERISTICS, d.characteristic);
+  if (characteristic) drawer.characteristic = characteristic;
+  const paymentMethod = enumValue(PAYMENT_METHODS, d.paymentMethod);
+  if (paymentMethod) drawer.paymentMethod = paymentMethod;
+  if (d.stockIssued === "true") drawer.stockIssued = true;
+  else if (d.stockIssued === "false") drawer.stockIssued = false;
+  const { number, customer, product, status, from, to } = d;
+  return { filters: { number, customer, product, status, from, to, drawer }, depotId: d.depotId };
 }
 
 function statusCodeOf(value: string): number | undefined {

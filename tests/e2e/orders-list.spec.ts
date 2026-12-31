@@ -9,7 +9,7 @@ import type { OrderListItem, OrderListPage, OrderStatusItem, OrderTabCounts } fr
  * Route "/orders". EP-025, EP-027 and EP-012 are answered from typed data below, so the table always
  * holds 51 orders (one page of 50 and one more) at several statuses, with one and two lines, a long
  * note, a discount and a balance. Run it when the stack is up; without a logged-in session the heading
- * check fails with "Blocked". The specs of the drawer and the stars belong to T-367.
+ * check fails with "Blocked". The specs of the drawer and the stars are in orders-filter-drawer.spec.ts (T-367).
  */
 const ROUTE = "/orders";
 const TABLE_NAME = "Danh sách đơn hàng";
@@ -188,7 +188,8 @@ test.describe("order list with stubbed data (T-366)", () => {
     await expect(page.getByRole("combobox", { name: "Trạng thái", exact: true })).toBeVisible();
     await expect(page.getByLabel("Hãng vận chuyển", { exact: true })).toBeDisabled();
     await expect(page.getByLabel("Mã vận đơn", { exact: true })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Bộ lọc nâng cao", exact: true })).toBeDisabled();
+    // T-367: the chevron of "Lọc" opens the drawer (checked in orders-filter-drawer.spec.ts).
+    await expect(page.getByRole("button", { name: "Bộ lọc nâng cao", exact: true })).toBeEnabled();
     for (const name of ["Thêm mới", "Chỉnh sửa", "Thao tác", "In đơn", "Lưu chế độ xem", "Cài đặt cột"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
     }

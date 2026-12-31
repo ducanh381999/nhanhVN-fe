@@ -1,19 +1,29 @@
 /**
  * The filter state of the order list: defaults, the dashboard link, validation and the EP-025 query
- * (REQ-023 phase O1; AC-023-10, 15, 16, 17, 18, 22, 23, 24, 55, 56; BR-113, BR-115, BR-116, BR-129).
- * Pure functions, nothing rendered.
+ * (REQ-023 phase O1; AC-023-10, 15, 16, 17, 18, 22, 23, 24, 55, 56; BR-113, BR-115, BR-116, BR-129), and
+ * the drawer's draft of the 21 working fields: its start, normalization, checks and the way back to the
+ * applied state (T-367; AC-023-29..42, BR-116, BR-147). Pure functions, nothing rendered.
  */
 import { describe, it, expect } from "vitest";
 import { buildQuery } from "@/lib/api/query";
 import {
+  CHARACTERISTICS,
+  CUSTOMER_TYPES,
+  DRAWER_FILTER_KEYS,
   ORDER_STATUS_CODES,
+  PAYMENT_METHODS,
   applyQuickValues,
   defaultFilterState,
+  drawerDraftOf,
+  filtersFromDraft,
+  normalizeDrawerDraft,
   normalizeQuickValues,
   parseOrderLink,
   quickValuesOf,
   toOrderQuery,
+  validateDrawerDraft,
   validateQuickValues,
+  type OrderDrawerDraft,
   type OrderQuickValues,
 } from "@/features/orders/order-filter-state";
 import { CAU_GIAY, TAY_SON } from "./order-test-support";
@@ -237,5 +247,367 @@ describe("toOrderQuery (EP-025)", () => {
   it("puts nothing about a name or a phone anywhere but its own parameter", () => {
     const q = toOrderQuery({ ...base, filters: { ...base.filters, customer: "0981615863" } });
     expect(Object.entries(q).filter(([, v]) => v === "0981615863").map(([k]) => k)).toEqual(["customer"]);
+  });
+});
+
+// ---- T-367: the drawer's draft ------------------------------------------------------------------------
+
+const CHANNEL_WHOLESALE = "0194a000-0000-7000-8000-000000000002";
+const CATEGORY = "0193c000-0000-7000-8000-000000000001";
+
+/** Every working field filled, as the drawer holds it: all text. */
+const FULL: OrderDrawerDraft = {
+  number: "2614",
+  customer: "linh",
+  product: "valentino",
+  status: "60",
+  from: "2026-12-01",
+  to: "2026-12-20",
+  depotId: CAU_GIAY,
+  completedFrom: "2026-12-29",
+  completedTo: "2026-12-30",
+  channelId: CHANNEL_WHOLESALE,
+  categoryId: CATEGORY,
+  totalQuantityFrom: "5",
+  totalQuantityTo: "7",
+  lineQuantityFrom: "0",
+  lineQuantityTo: "3",
+  createdByName: "linh",
+  salespersonName: "anh",
+  companyName: "ABC",
+  taxCode: "0312345678",
+  customerType: "wholesale",
+  customerTag: "VIP",
+  characteristic: "debt",
+  paymentMethod: "bankTransfer",
+  stockIssued: "false",
+  note: "lattafa",
+};
+
+/** The same, as the applied state keeps the 18 drawer-only values: numbers and a boolean. */
+const FULL_DRAWER = {
+  completedFrom: "2026-12-29",
+  completedTo: "2026-12-30",
+  channelId: CHANNEL_WHOLESALE,
+  categoryId: CATEGORY,
+  totalQuantityFrom: 5,
+  totalQuantityTo: 7,
+  lineQuantityFrom: 0,
+  lineQuantityTo: 3,
+  createdByName: "linh",
+  salespersonName: "anh",
+  companyName: "ABC",
+  taxCode: "0312345678",
+  customerType: "wholesale",
+  customerTag: "VIP",
+  characteristic: "debt",
+  paymentMethod: "bankTransfer",
+  stockIssued: false,
+  note: "lattafa",
+} as const;
+
+const draftOf = (extra: Partial<OrderDrawerDraft> = {}): OrderDrawerDraft => ({
+  ...drawerDraftOf(defaultFilterState(TODAY), null),
+  ...extra,
+});
+
+describe("the values of the enumerated fields (orders contract, EP-025)", () => {
+  it("are the ones the contract lists", () => {
+    expect([...CUSTOMER_TYPES]).toEqual(["retail", "wholesale"]);
+    expect([...CHARACTERISTICS]).toEqual(["discount", "debt"]);
+    expect([...PAYMENT_METHODS]).toEqual(["cash", "bankTransfer", "card", "other"]);
+  });
+
+  it("DRAWER_FILTER_KEYS holds the 18 drawer-only parameters", () => {
+    expect([...DRAWER_FILTER_KEYS].sort()).toEqual(
+      [
+        "categoryId", "channelId", "characteristic", "companyName", "completedFrom", "completedTo", "createdByName",
+        "customerTag", "customerType", "lineQuantityFrom", "lineQuantityTo", "note", "paymentMethod", "salespersonName",
+        "stockIssued", "taxCode", "totalQuantityFrom", "totalQuantityTo",
+      ].sort(),
+    );
+  });
+});
+
+describe("drawerDraftOf (BR-116, ADR-037 D-4)", () => {
+  it("starts from the default state with every drawer-only value blank", () => {
+    const d = drawerDraftOf(defaultFilterState(TODAY), null);
+    expect(d).toEqual({
+      ...quickValuesOf(defaultFilterState(TODAY), null),
+      ...Object.fromEntries(DRAWER_FILTER_KEYS.map((k) => [k, ""])),
+    });
+    expect(d).toMatchObject({ from: "2026-10-31", to: "2026-12-30", depotId: null, stockIssued: "" });
+  });
+
+  it("writes the applied numbers and booleans as text and takes the shared store", () => {
+    const applied = { number: "2614", customer: "linh", product: "valentino", status: "60", from: "2026-12-01", to: "2026-12-20", drawer: FULL_DRAWER };
+    expect(drawerDraftOf(applied, CAU_GIAY)).toEqual(FULL);
+  });
+
+  it("writes a quantity of 0 and a stockIssued of false, not blank", () => {
+    const d = drawerDraftOf({ ...defaultFilterState(TODAY), drawer: { lineQuantityFrom: 0, stockIssued: false } }, null);
+    expect(d.lineQuantityFrom).toBe("0");
+    expect(d.stockIssued).toBe("false");
+  });
+
+  it("gives the draft back as the same applied state (nothing is lost on the way)", () => {
+    const { filters, depotId } = filtersFromDraft(FULL);
+    expect(drawerDraftOf(filters, depotId)).toEqual(FULL);
+  });
+});
+
+describe("normalizeDrawerDraft", () => {
+  it("trims the text and cuts each field to the server limit", () => {
+    const long = "a".repeat(300);
+    const out = normalizeDrawerDraft(
+      draftOf({
+        number: " 2614 ",
+        customer: `  ${long}  `,
+        createdByName: `  ${long}  `,
+        salespersonName: long,
+        companyName: long,
+        taxCode: long,
+        note: long,
+        totalQuantityFrom: " 5 ",
+        lineQuantityTo: " 3",
+      }),
+    );
+    expect(out.number).toBe("2614");
+    expect(out.customer).toBe("a".repeat(100));
+    expect(out.createdByName).toBe("a".repeat(100));
+    expect(out.salespersonName).toBe("a".repeat(100));
+    expect(out.companyName).toBe("a".repeat(200));
+    expect(out.taxCode).toBe("a".repeat(20));
+    expect(out.note).toBe("a".repeat(100));
+    expect(out.totalQuantityFrom).toBe("5");
+    expect(out.lineQuantityTo).toBe("3");
+  });
+
+  it("makes a blank text empty so it is not sent", () => {
+    const out = normalizeDrawerDraft(draftOf({ note: "   ", companyName: "\t", customer: " " }));
+    expect([out.note, out.companyName, out.customer]).toEqual(["", "", ""]);
+  });
+
+  it("keeps the dates, the selects and the store as they are, and does not change its input", () => {
+    const before = { ...FULL };
+    expect(normalizeDrawerDraft(FULL)).toEqual(FULL);
+    expect(FULL).toEqual(before);
+  });
+});
+
+describe("validateDrawerDraft: the quantity ranges (BR-116, BR-147, AC-023-31)", () => {
+  it("accepts the default draft and the full draft", () => {
+    expect(validateDrawerDraft(draftOf())).toEqual({});
+    expect(validateDrawerDraft(FULL)).toEqual({});
+  });
+
+  it.each([["0"], ["5"], ["999999999"], ["000000005"]])("accepts the quantity %j", (value) => {
+    expect(validateDrawerDraft(draftOf({ totalQuantityFrom: value, lineQuantityTo: value }))).toEqual({});
+  });
+
+  it.each([["-1"], ["1.5"], ["1,5"], ["abc"], ["1e3"], ["1000000000"], ["5 5"], ["+5"], ["0x10"]])(
+    "refuses the quantity %j, on its own field",
+    (value) => {
+      const message = "Chỉ nhập số nguyên từ 0 đến 999.999.999.";
+      expect(validateDrawerDraft(draftOf({ totalQuantityFrom: value }))).toEqual({ totalQuantity: message });
+      expect(validateDrawerDraft(draftOf({ totalQuantityTo: value }))).toEqual({ totalQuantity: message });
+      expect(validateDrawerDraft(draftOf({ lineQuantityFrom: value }))).toEqual({ lineQuantity: message });
+      expect(validateDrawerDraft(draftOf({ lineQuantityTo: value }))).toEqual({ lineQuantity: message });
+    },
+  );
+
+  it("refuses Từ 5 and Đến 2 on that field (AC-023-31)", () => {
+    expect(validateDrawerDraft(draftOf({ totalQuantityFrom: "5", totalQuantityTo: "2" }))).toEqual({
+      totalQuantity: "Từ không được lớn hơn Đến.",
+    });
+    expect(validateDrawerDraft(draftOf({ lineQuantityFrom: "5", lineQuantityTo: "2" }))).toEqual({
+      lineQuantity: "Từ không được lớn hơn Đến.",
+    });
+  });
+
+  it.each([
+    ["5", "5"],
+    ["5", ""],
+    ["", "2"],
+    ["0", "0"],
+    ["", ""],
+    ["2", "999999999"],
+  ])("accepts Từ %j and Đến %j: equal ends and either end alone are allowed (AC-023-32)", (from, to) => {
+    expect(validateDrawerDraft(draftOf({ totalQuantityFrom: from, totalQuantityTo: to }))).toEqual({});
+  });
+
+  it("checks the two ranges apart and reports both", () => {
+    const found = validateDrawerDraft(
+      draftOf({ totalQuantityFrom: "9", totalQuantityTo: "1", lineQuantityFrom: "x" }),
+    );
+    expect(Object.keys(found).sort()).toEqual(["lineQuantity", "totalQuantity"]);
+  });
+
+  it("reports a number error of the quick bar next to a range error", () => {
+    const found = validateDrawerDraft(draftOf({ number: "x", totalQuantityFrom: "9", totalQuantityTo: "1" }));
+    expect(Object.keys(found).sort()).toEqual(["number", "totalQuantity"]);
+  });
+});
+
+describe("validateDrawerDraft: Ngày tạo and Ngày giao hàng", () => {
+  it("keeps the rules of the quick bar for Ngày tạo", () => {
+    expect(validateDrawerDraft(draftOf({ from: "2026-12-31" }))).toEqual({ range: "Ngày bắt đầu không được sau ngày kết thúc." });
+    expect(validateDrawerDraft(draftOf({ from: "" }))).toEqual({ range: "Chọn ngày bắt đầu và ngày kết thúc." });
+  });
+
+  it("refuses Ngày giao hàng with Từ after Đến, on its own field", () => {
+    expect(validateDrawerDraft(draftOf({ completedFrom: "2026-12-30", completedTo: "2026-12-29" }))).toEqual({
+      completedRange: "Ngày bắt đầu không được sau ngày kết thúc.",
+    });
+  });
+
+  it.each([
+    ["2026-12-29", "2026-12-29"],
+    ["2026-12-29", ""],
+    ["", "2026-12-29"],
+    ["", ""],
+  ])("accepts Ngày giao hàng %j to %j (one day, either end alone, none)", (completedFrom, completedTo) => {
+    expect(validateDrawerDraft(draftOf({ completedFrom, completedTo }))).toEqual({});
+  });
+
+  it("accepts 366 days and refuses 367 for Ngày giao hàng, both ends counted (ASSUMPTION A-2)", () => {
+    expect(validateDrawerDraft(draftOf({ completedFrom: "2025-12-30", completedTo: "2026-12-30" }))).toEqual({});
+    expect(validateDrawerDraft(draftOf({ completedFrom: "2025-12-29", completedTo: "2026-12-30" }))).toEqual({
+      completedRange: "Khoảng thời gian không quá 366 ngày.",
+    });
+  });
+
+  it("does not check the length of a range with one end only", () => {
+    expect(validateDrawerDraft(draftOf({ completedFrom: "2001-01-01" }))).toEqual({});
+  });
+
+  it("refuses a date that is not a date", () => {
+    expect(validateDrawerDraft(draftOf({ completedFrom: "2026-12" })).completedRange).toBe("Chọn ngày hợp lệ.");
+    expect(validateDrawerDraft(draftOf({ completedTo: "hôm qua" })).completedRange).toBe("Chọn ngày hợp lệ.");
+  });
+});
+
+describe("filtersFromDraft: 'Lọc' of the drawer (BR-116)", () => {
+  it("turns the full draft into the applied state and hands the store over", () => {
+    const { filters, depotId } = filtersFromDraft(FULL);
+    expect(depotId).toBe(CAU_GIAY);
+    expect(filters).toEqual({
+      number: "2614",
+      customer: "linh",
+      product: "valentino",
+      status: "60",
+      from: "2026-12-01",
+      to: "2026-12-20",
+      drawer: FULL_DRAWER,
+    });
+  });
+
+  it("gives no key for a blank value and no store for 'Tất cả cửa hàng'", () => {
+    const { filters, depotId } = filtersFromDraft(draftOf());
+    expect(filters.drawer).toEqual({});
+    expect(depotId).toBeNull();
+  });
+
+  it("sends a quantity of 0 (it is falsy but it is a value)", () => {
+    expect(filtersFromDraft(draftOf({ totalQuantityFrom: "0", totalQuantityTo: "0" })).filters.drawer).toEqual({
+      totalQuantityFrom: 0,
+      totalQuantityTo: 0,
+    });
+  });
+
+  it("sends only the end that is typed", () => {
+    expect(filtersFromDraft(draftOf({ lineQuantityTo: "3" })).filters.drawer).toEqual({ lineQuantityTo: 3 });
+    expect(filtersFromDraft(draftOf({ completedFrom: "2026-12-29" })).filters.drawer).toEqual({ completedFrom: "2026-12-29" });
+  });
+
+  it("turns Xuất kho into a boolean: Đã xuất kho true, Chưa xuất kho false", () => {
+    expect(filtersFromDraft(draftOf({ stockIssued: "true" })).filters.drawer).toEqual({ stockIssued: true });
+    expect(filtersFromDraft(draftOf({ stockIssued: "false" })).filters.drawer).toEqual({ stockIssued: false });
+  });
+
+  it("drops a value that is not one of the contract's values for an enumerated field", () => {
+    const drawer = filtersFromDraft(
+      draftOf({ customerType: "vip", characteristic: "everything", paymentMethod: "cheque", stockIssued: "maybe" }),
+    ).filters.drawer;
+    expect(drawer).toEqual({});
+  });
+
+  it("never holds a key outside the 18 drawer-only parameters", () => {
+    const keys = Object.keys(filtersFromDraft(FULL).filters.drawer);
+    expect(keys.sort()).toEqual([...DRAWER_FILTER_KEYS].sort());
+  });
+
+  it("does not put the store in the state: it is the shared header value", () => {
+    expect(filtersFromDraft(FULL).filters).not.toHaveProperty("depotId");
+  });
+});
+
+describe("toOrderQuery with all 21 working fields (AC-023-29, 32..42)", () => {
+  /** Every parameter name of EP-025 in the orders contract. */
+  const CONTRACT_PARAMS = [
+    "page", "pageSize", "sort", "depotId", "statusGroup", "status", "from", "to", "number", "customer", "product",
+    "totalQuantityFrom", "totalQuantityTo", "lineQuantityFrom", "lineQuantityTo", "createdByName", "salespersonName",
+    "companyName", "taxCode", "customerType", "characteristic", "categoryId", "paymentMethod", "channelId",
+    "customerTag", "stockIssued", "note", "completedFrom", "completedTo",
+  ];
+  const query = () => {
+    const { filters, depotId } = filtersFromDraft(FULL);
+    const q = toOrderQuery({ filters, depotId, statusGroup: "shipping", sort: "number", page: 2 });
+    return Object.fromEntries(new URLSearchParams(buildQuery(q as Record<string, string | number | boolean | null | undefined>)));
+  };
+
+  it("sends every filled field under its own parameter, once", () => {
+    expect(query()).toEqual({
+      page: "2",
+      pageSize: "50",
+      sort: "number",
+      depotId: CAU_GIAY,
+      statusGroup: "shipping",
+      status: "60",
+      from: "2026-12-01",
+      to: "2026-12-20",
+      number: "2614",
+      customer: "linh",
+      product: "valentino",
+      completedFrom: "2026-12-29",
+      completedTo: "2026-12-30",
+      channelId: CHANNEL_WHOLESALE,
+      categoryId: CATEGORY,
+      totalQuantityFrom: "5",
+      totalQuantityTo: "7",
+      lineQuantityFrom: "0",
+      lineQuantityTo: "3",
+      createdByName: "linh",
+      salespersonName: "anh",
+      companyName: "ABC",
+      taxCode: "0312345678",
+      customerType: "wholesale",
+      customerTag: "VIP",
+      characteristic: "debt",
+      paymentMethod: "bankTransfer",
+      stockIssued: "false",
+      note: "lattafa",
+    });
+  });
+
+  it("uses only parameter names of the contract, so a disabled field has no way in", () => {
+    for (const name of Object.keys(query())) expect(CONTRACT_PARAMS).toContain(name);
+  });
+
+  it("sends none of the 28 disabled fields, even if the state were given a value for one", () => {
+    const { filters } = filtersFromDraft(FULL);
+    const poisoned = {
+      ...filters,
+      trackingCode: "913324967",
+      carrier: "TVC",
+      confirmedDate: "2026-12-28",
+      district: "Tây Hồ",
+      codAmount: "1000",
+      imei: "35",
+    };
+    const q = toOrderQuery({ filters: poisoned, depotId: null, statusGroup: null, sort: "-createdAt", page: 1 });
+    for (const name of ["trackingCode", "carrier", "confirmedDate", "district", "codAmount", "imei"]) {
+      expect(q).not.toHaveProperty(name);
+    }
   });
 });
