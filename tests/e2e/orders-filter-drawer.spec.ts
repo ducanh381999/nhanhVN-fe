@@ -223,8 +223,9 @@ test.describe("order filter drawer with stubbed data (T-367)", () => {
   });
 
   test("applies the typed values from page 1, closes, and shows them in the quick bar (AC-023-29)", async ({ page }) => {
-    const address = page.url();
     const dialog = await openDrawer(page);
+    // Read after the page has loaded: before openDrawer() goes to the route, the address is "about:blank".
+    const address = page.url();
     await dialog.getByLabel("Khách hàng", { exact: true }).fill("Khánh Linh 0981615863");
     await dialog.getByLabel("Ghi chú", { exact: true }).fill("gói quà");
     await dialog.getByLabel("Số lượng SP: từ", { exact: true }).fill("2");
@@ -338,8 +339,15 @@ test.describe("order filter drawer with stubbed data (T-367)", () => {
 
   test("does nothing for a disabled field that is not starred (AC-023-48)", async ({ page }) => {
     const dialog = await openDrawer(page);
-    await star(dialog, "Fanpage").click();
-    await expect(star(dialog, "Fanpage")).toHaveAttribute("aria-pressed", "false");
+    const fanpage = star(dialog, "Fanpage");
+    // The star is aria-disabled, not disabled: Playwright's click() waits for an enabled control, so press it
+    // as a keyboard user does. This also proves it stays in the tab order (focusable).
+    await expect(fanpage).toHaveAttribute("aria-disabled", "true");
+    await fanpage.focus();
+    await expect(fanpage).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await expect(fanpage).toHaveAttribute("aria-pressed", "false");
     expect(stub.writes).toEqual([]);
   });
 
