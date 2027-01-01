@@ -628,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{id}/status-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ChangeOrderStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/order-statuses": {
         parameters: {
             query?: never;
@@ -1103,6 +1119,7 @@ export interface components {
             paymentMethod: "cash" | "bankTransfer" | "card" | "other" | null;
             note: null | string;
             lines: components["schemas"]["OrderListLine"][];
+            nextStatuses: components["schemas"]["OrderNextStatus"][];
         };
         OrderListLine: {
             /** Format: int32 */
@@ -1132,6 +1149,41 @@ export interface components {
             /** Format: uuid */
             depotId: null | string;
             tabCounts: components["schemas"]["OrderTabCounts"];
+        };
+        OrderNextStatus: {
+            /** Format: int32 */
+            status: number | string;
+            statusName: string;
+            /** @enum {string} */
+            stockEffect: "none" | "hold" | "release" | "transfer" | "ship" | "issue" | "restore";
+        };
+        OrderStatusChangeRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int32 */
+            expectedStatus: number;
+            /** Format: int32 */
+            targetStatus: number;
+            /** Format: uuid */
+            expectedDepotId?: null | string;
+            /** Format: uuid */
+            targetDepotId?: null | string;
+        };
+        OrderStatusChangeResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number | string;
+            /** Format: int32 */
+            status: number | string;
+            statusName: string;
+            /** @enum {string} */
+            statusGroup: "processing" | "stockPending" | "warehouse" | "shipping" | "completed" | "cancelled" | "returned";
+            /** Format: uuid */
+            depotId: string;
+            depotName: string;
+            stockIssued: boolean;
+            statusChangedAt: string;
         };
         OrderStatusItem: {
             /** Format: int32 */
@@ -4508,6 +4560,12 @@ export interface operations {
                 note?: string;
                 completedFrom?: string;
                 completedTo?: string;
+                confirmedFrom?: string;
+                confirmedTo?: string;
+                packedFrom?: string;
+                packedTo?: string;
+                shippedFrom?: string;
+                shippedTo?: string;
             };
             header?: never;
             path?: never;
@@ -4535,6 +4593,86 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeOrderStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderStatusChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderStatusChangeResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "nhanhVN API",
-    "version": "1.14.0"
+    "version": "1.15.0"
   },
   "servers": [
     {
@@ -4449,6 +4449,54 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "confirmedFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "confirmedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "packedFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "packedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "shippedFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "shippedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -4474,6 +4522,112 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/status-changes": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "ChangeOrderStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderStatusChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderStatusChangeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6563,7 +6717,8 @@
           "balanceAmount",
           "paymentMethod",
           "note",
-          "lines"
+          "lines",
+          "nextStatuses"
         ],
         "type": "object",
         "properties": {
@@ -6679,6 +6834,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OrderListLine"
+            }
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderNextStatus"
             }
           }
         }
@@ -6804,6 +6965,139 @@
           },
           "tabCounts": {
             "$ref": "#/components/schemas/OrderTabCounts"
+          }
+        }
+      },
+      "OrderNextStatus": {
+        "required": [
+          "status",
+          "statusName",
+          "stockEffect"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "statusName": {
+            "type": "string"
+          },
+          "stockEffect": {
+            "enum": [
+              "none",
+              "hold",
+              "release",
+              "transfer",
+              "ship",
+              "issue",
+              "restore"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "OrderStatusChangeRequest": {
+        "required": [
+          "requestId",
+          "expectedStatus",
+          "targetStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedStatus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetStatus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expectedDepotId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetDepotId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "OrderStatusChangeResult": {
+        "required": [
+          "id",
+          "number",
+          "status",
+          "statusName",
+          "statusGroup",
+          "depotId",
+          "depotName",
+          "stockIssued",
+          "statusChangedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "statusName": {
+            "type": "string"
+          },
+          "statusGroup": {
+            "enum": [
+              "processing",
+              "stockPending",
+              "warehouse",
+              "shipping",
+              "completed",
+              "cancelled",
+              "returned"
+            ],
+            "type": "string"
+          },
+          "depotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "depotName": {
+            "type": "string"
+          },
+          "stockIssued": {
+            "type": "boolean"
+          },
+          "statusChangedAt": {
+            "type": "string"
           }
         }
       },

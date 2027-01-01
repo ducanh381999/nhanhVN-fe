@@ -59,6 +59,7 @@ function order(number: number, lines: OrderListLine[], extra: Partial<OrderListI
     paymentMethod: "cash",
     note: null,
     lines,
+    nextStatuses: [{ status: 63, statusName: "Khách hủy", stockEffect: "restore" }],
     ...extra,
   };
 }
@@ -78,6 +79,7 @@ const C = order(2609, [line(1, "Valentino Uomo Born in Roma", 3_700_000, 1, 58_1
 function renderTable(props: Partial<OrderTableProps> = {}) {
   const onRetry = vi.fn();
   const onSortById = vi.fn();
+  const onChangeStatus = vi.fn();
   const view = renderWithProviders(
     <OrderTable
       status="success"
@@ -86,10 +88,11 @@ function renderTable(props: Partial<OrderTableProps> = {}) {
       onRetry={onRetry}
       sort="-createdAt"
       onSortById={onSortById}
+      onChangeStatus={onChangeStatus}
       {...props}
     />,
   );
-  return { ...view, onRetry, onSortById };
+  return { ...view, onRetry, onSortById, onChangeStatus };
 }
 
 /** The `<tbody>` (row group) of one order, found by its bold ID. */
@@ -415,7 +418,8 @@ const STATUSES: [number, string, OrderStatusGroup, string][] = [
 
 describe("status cell (AC-023-68)", () => {
   const all = STATUSES.map(([code, name, statusGroup], i) =>
-    order(4000 + i, [line(1, "Hàng mẫu", 100_000, 1, 0)], { status: code, statusName: name, statusGroup, stockIssued: false }),
+    // No next status: the chevron stays disabled whatever the code (AC-023-79).
+    order(4000 + i, [line(1, "Hàng mẫu", 100_000, 1, 0)], { status: code, statusName: name, statusGroup, stockIssued: false, nextStatuses: [] }),
   );
 
   it("covers the 18 statuses of RT-1", () => {
@@ -430,7 +434,7 @@ describe("status cell (AC-023-68)", () => {
     expect(badge).toHaveClass(cls);
     const chevron = within(cell).getByRole("button", { name: `Đổi trạng thái đơn hàng ${4000 + i}` });
     expect(chevron).toBeDisabled();
-    expect(chevron).toHaveAttribute("title", "Chưa hỗ trợ");
+    expect(chevron).not.toHaveAttribute("title");
   });
 
   it("shows 60 as a green 'Thành công' with a chevron", () => {
@@ -445,11 +449,12 @@ describe("status cell (AC-023-68)", () => {
     expect(within(cellsOf(group(4100))[STATUS]).getByText("Trạng thái mới")).toHaveClass(DEFAULT);
   });
 
-  it("has no active control in the status cell: the chevron opens nothing", async () => {
-    renderTable();
-    const chevron = within(cellsOf(group(2614))[STATUS]).getByRole("button");
-    await userEvent.click(chevron);
-    expect(screen.queryByRole("menu")).toBeNull();
+  it("opens the menu of the row from its chevron and reports the order and the chosen entry (AC-023-78)", async () => {
+    const { onChangeStatus } = renderTable();
+    await userEvent.click(within(cellsOf(group(2614))[STATUS]).getByRole("button"));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Khách hủy" }));
+    expect(onChangeStatus).toHaveBeenCalledTimes(1);
+    expect(onChangeStatus).toHaveBeenCalledWith(A, A.nextStatuses[0]);
   });
 });
 
@@ -461,11 +466,16 @@ describe("controls the list does not show (AC-023-73 table part)", () => {
     expect(container.querySelector("input[type='checkbox']")).toBeNull();
   });
 
-  it("has only the ID sort and the disabled chevrons as buttons", () => {
+  it("has only the ID sort and the status chevrons as buttons", () => {
     renderTable();
     const buttons = screen.getAllByRole("button");
-    expect(buttons.filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.textContent)).toEqual(["ID"]);
-    expect(buttons.filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(3);
+    expect(buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "ID",
+      "Đổi trạng thái đơn hàng 2614",
+      "Đổi trạng thái đơn hàng 2615",
+      "Đổi trạng thái đơn hàng 2609",
+    ]);
+    expect(buttons.filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(0);
   });
 });
 

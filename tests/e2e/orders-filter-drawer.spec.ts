@@ -62,6 +62,7 @@ function order(n: number): OrderListItem {
         allocatedDiscountAmount: 0,
       },
     ],
+    nextStatuses: [{ status: 63, statusName: "Khách hủy", stockEffect: "restore" }],
   };
 }
 
@@ -209,15 +210,14 @@ test.describe("order filter drawer with stubbed data (T-367)", () => {
     }
   });
 
-  test("shows 28 fields disabled with Chưa hỗ trợ, ID từ API greyed, and 21 fields working (AC-023-28)", async ({ page }) => {
+  test("shows 25 fields disabled with Chưa hỗ trợ, ID từ API greyed, and 24 fields working (AC-023-28, -43)", async ({ page }) => {
     const dialog = await openDrawer(page);
-    await expect(dialog.getByText("Chưa hỗ trợ", { exact: true })).toHaveCount(28);
+    await expect(dialog.getByText("Chưa hỗ trợ", { exact: true })).toHaveCount(25);
     await expect(dialog.getByLabel("Mã vận đơn", { exact: true })).toBeDisabled();
     await expect(dialog.getByLabel("Hãng vận chuyển", { exact: true })).toBeDisabled();
-    await expect(dialog.getByLabel("Ngày xác nhận: từ ngày", { exact: true })).toBeDisabled();
     await expect(dialog.getByLabel("ID từ API", { exact: true })).toBeDisabled();
     await expect(dialog.getByLabel("Tổng thu hộ: so sánh", { exact: true })).toBeDisabled();
-    for (const label of ["Khách hàng", "Ghi chú", "Sản phẩm", "Trạng thái", "Kênh bán", "Số lượng SP: từ", "Ngày giao hàng: từ ngày"]) {
+    for (const label of ["Khách hàng", "Ghi chú", "Sản phẩm", "Trạng thái", "Kênh bán", "Số lượng SP: từ", "Ngày xác nhận: từ ngày", "Ngày giao hàng: từ ngày"]) {
       await expect(dialog.getByLabel(label, { exact: true }), label).toBeEnabled();
     }
   });

@@ -1,7 +1,7 @@
 /**
  * The filter state of the order list: defaults, the dashboard link, validation and the EP-025 query
  * (REQ-023 phase O1; AC-023-10, 15, 16, 17, 18, 22, 23, 24, 55, 56; BR-113, BR-115, BR-116, BR-129), and
- * the drawer's draft of the 21 working fields: its start, normalization, checks and the way back to the
+ * the drawer's draft of the 24 working fields: its start, normalization, checks and the way back to the
  * applied state (T-367; AC-023-29..42, BR-116, BR-147). Pure functions, nothing rendered.
  */
 import { describe, it, expect } from "vitest";
@@ -264,6 +264,12 @@ const FULL: OrderDrawerDraft = {
   from: "2026-12-01",
   to: "2026-12-20",
   depotId: CAU_GIAY,
+  confirmedFrom: "2026-12-26",
+  confirmedTo: "2026-12-26",
+  packedFrom: "2026-12-27",
+  packedTo: "2026-12-27",
+  shippedFrom: "2026-12-28",
+  shippedTo: "2026-12-28",
   completedFrom: "2026-12-29",
   completedTo: "2026-12-30",
   channelId: CHANNEL_WHOLESALE,
@@ -284,8 +290,14 @@ const FULL: OrderDrawerDraft = {
   note: "lattafa",
 };
 
-/** The same, as the applied state keeps the 18 drawer-only values: numbers and a boolean. */
+/** The same, as the applied state keeps the 24 drawer-only values: numbers and a boolean. */
 const FULL_DRAWER = {
+  confirmedFrom: "2026-12-26",
+  confirmedTo: "2026-12-26",
+  packedFrom: "2026-12-27",
+  packedTo: "2026-12-27",
+  shippedFrom: "2026-12-28",
+  shippedTo: "2026-12-28",
   completedFrom: "2026-12-29",
   completedTo: "2026-12-30",
   channelId: CHANNEL_WHOLESALE,
@@ -318,9 +330,10 @@ describe("the values of the enumerated fields (orders contract, EP-025)", () => 
     expect([...PAYMENT_METHODS]).toEqual(["cash", "bankTransfer", "card", "other"]);
   });
 
-  it("DRAWER_FILTER_KEYS holds the 18 drawer-only parameters", () => {
+  it("DRAWER_FILTER_KEYS holds the 24 drawer-only parameters", () => {
     expect([...DRAWER_FILTER_KEYS].sort()).toEqual(
       [
+        "confirmedFrom", "confirmedTo", "packedFrom", "packedTo", "shippedFrom", "shippedTo",
         "categoryId", "channelId", "characteristic", "companyName", "completedFrom", "completedTo", "createdByName",
         "customerTag", "customerType", "lineQuantityFrom", "lineQuantityTo", "note", "paymentMethod", "salespersonName",
         "stockIssued", "taxCode", "totalQuantityFrom", "totalQuantityTo",
@@ -532,7 +545,23 @@ describe("filtersFromDraft: 'Lọc' of the drawer (BR-116)", () => {
     expect(drawer).toEqual({});
   });
 
-  it("never holds a key outside the 18 drawer-only parameters", () => {
+  it.each([
+    ["confirmedFrom", "confirmedTo", "confirmedRange"],
+    ["packedFrom", "packedTo", "packedRange"],
+    ["shippedFrom", "shippedTo", "shippedRange"],
+  ] as const)("checks %s and %s as Ngày giao hàng, on %s", (from, to, key) => {
+    expect(validateDrawerDraft(draftOf({ [from]: "2026-12-30", [to]: "2026-12-29" }))).toEqual({
+      [key]: "Ngày bắt đầu không được sau ngày kết thúc.",
+    });
+    expect(validateDrawerDraft(draftOf({ [from]: "2025-12-29", [to]: "2026-12-30" }))).toEqual({
+      [key]: "Khoảng thời gian không quá 366 ngày.",
+    });
+    expect(validateDrawerDraft(draftOf({ [from]: "2026-12" }))).toEqual({ [key]: "Chọn ngày hợp lệ." });
+    expect(validateDrawerDraft(draftOf({ [to]: "2026-12-29" }))).toEqual({});
+    expect(filtersFromDraft(draftOf({ [from]: "2026-12-29" })).filters.drawer).toEqual({ [from]: "2026-12-29" });
+  });
+
+  it("never holds a key outside the 24 drawer-only parameters", () => {
     const keys = Object.keys(filtersFromDraft(FULL).filters.drawer);
     expect(keys.sort()).toEqual([...DRAWER_FILTER_KEYS].sort());
   });
@@ -542,13 +571,14 @@ describe("filtersFromDraft: 'Lọc' of the drawer (BR-116)", () => {
   });
 });
 
-describe("toOrderQuery with all 21 working fields (AC-023-29, 32..42)", () => {
+describe("toOrderQuery with all 24 working fields (AC-023-29, 32..43)", () => {
   /** Every parameter name of EP-025 in the orders contract. */
   const CONTRACT_PARAMS = [
     "page", "pageSize", "sort", "depotId", "statusGroup", "status", "from", "to", "number", "customer", "product",
     "totalQuantityFrom", "totalQuantityTo", "lineQuantityFrom", "lineQuantityTo", "createdByName", "salespersonName",
     "companyName", "taxCode", "customerType", "characteristic", "categoryId", "paymentMethod", "channelId",
     "customerTag", "stockIssued", "note", "completedFrom", "completedTo",
+    "confirmedFrom", "confirmedTo", "packedFrom", "packedTo", "shippedFrom", "shippedTo",
   ];
   const query = () => {
     const { filters, depotId } = filtersFromDraft(FULL);
@@ -569,6 +599,12 @@ describe("toOrderQuery with all 21 working fields (AC-023-29, 32..42)", () => {
       number: "2614",
       customer: "linh",
       product: "valentino",
+      confirmedFrom: "2026-12-26",
+      confirmedTo: "2026-12-26",
+      packedFrom: "2026-12-27",
+      packedTo: "2026-12-27",
+      shippedFrom: "2026-12-28",
+      shippedTo: "2026-12-28",
       completedFrom: "2026-12-29",
       completedTo: "2026-12-30",
       channelId: CHANNEL_WHOLESALE,
@@ -594,19 +630,18 @@ describe("toOrderQuery with all 21 working fields (AC-023-29, 32..42)", () => {
     for (const name of Object.keys(query())) expect(CONTRACT_PARAMS).toContain(name);
   });
 
-  it("sends none of the 28 disabled fields, even if the state were given a value for one", () => {
+  it("sends none of the 25 disabled fields, even if the state were given a value for one", () => {
     const { filters } = filtersFromDraft(FULL);
     const poisoned = {
       ...filters,
       trackingCode: "913324967",
       carrier: "TVC",
-      confirmedDate: "2026-12-28",
       district: "Tây Hồ",
       codAmount: "1000",
       imei: "35",
     };
     const q = toOrderQuery({ filters: poisoned, depotId: null, statusGroup: null, sort: "-createdAt", page: 1 });
-    for (const name of ["trackingCode", "carrier", "confirmedDate", "district", "codAmount", "imei"]) {
+    for (const name of ["trackingCode", "carrier", "district", "codAmount", "imei"]) {
       expect(q).not.toHaveProperty(name);
     }
   });

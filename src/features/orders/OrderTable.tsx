@@ -19,7 +19,7 @@ import { formatAmount } from "@/features/sales-documents/format";
 import { PaymentAmount, ProductCell } from "@/features/sales-documents/table-cells";
 import { formatCreatedAt } from "./format";
 import { StatusBadge } from "./StatusBadge";
-import type { OrderListItem, OrderListLine, OrderSort } from "./types";
+import type { OrderListItem, OrderListLine, OrderNextStatus, OrderSort } from "./types";
 
 const TABLE_NAME = "Danh sách đơn hàng";
 const LOADING_SUFFIX = " (đang tải)";
@@ -41,6 +41,8 @@ export interface OrderTableProps {
   sort: OrderSort;
   /** The press on the ID header. The caller decides the next order (ascending, descending, ascending). */
   onSortById: () => void;
+  /** An entry of a row's status menu was chosen; the caller opens the confirmation. */
+  onChangeStatus: (order: OrderListItem, next: OrderNextStatus) => void;
 }
 
 function ariaSortOf(sort: OrderSort): "ascending" | "descending" | "none" {
@@ -49,7 +51,7 @@ function ariaSortOf(sort: OrderSort): "ascending" | "descending" | "none" {
   return "none";
 }
 
-export function OrderTable({ status, items, error, onRetry, sort, onSortById }: OrderTableProps) {
+export function OrderTable({ status, items, error, onRetry, sort, onSortById, onChangeStatus }: OrderTableProps) {
   if (status === "error") {
     return (
       <Alert
@@ -108,7 +110,7 @@ export function OrderTable({ status, items, error, onRetry, sort, onSortById }: 
             ))}
           </TBody>
         ) : (
-          items.map((order) => <OrderGroup key={order.id} order={order} />)
+          items.map((order) => <OrderGroup key={order.id} order={order} onChangeStatus={onChangeStatus} />)
         )}
       </Table>
     </>
@@ -142,7 +144,7 @@ function IconHeader({ Icon, name }: { Icon: LucideIcon; name: string }) {
 }
 
 /** One order: one sub-row per line; the order-level cells sit on the first sub-row and span all of them (BR-118). */
-function OrderGroup({ order }: { order: OrderListItem }) {
+function OrderGroup({ order, onChangeStatus }: { order: OrderListItem } & Pick<OrderTableProps, "onChangeStatus">) {
   // An order with no line cannot exist; it still gets one row so that its cells are not lost.
   const lines: (OrderListLine | null)[] = order.lines.length > 0 ? order.lines : [null];
   const span = lines.length;
@@ -179,7 +181,13 @@ function OrderGroup({ order }: { order: OrderListItem }) {
                 {order.note && <span className="block whitespace-pre-wrap wrap-anywhere">{order.note}</span>}
               </Td>
               <Td rowSpan={span} className={`${CELL} min-w-36 align-top`}>
-                <StatusBadge status={order.status} name={order.statusName} orderNumber={order.number} />
+                <StatusBadge
+                  status={order.status}
+                  name={order.statusName}
+                  orderNumber={order.number}
+                  nextStatuses={order.nextStatuses}
+                  onSelect={(next) => onChangeStatus(order, next)}
+                />
               </Td>
             </>
           )}

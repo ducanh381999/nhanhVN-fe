@@ -4,9 +4,8 @@
  * in the order of drawer image A, each with the key of orders-api.md "Field keys". That key is also the key
  * of the star (EP-064..EP-066), so the drawer and the favorites name a field the same way.
  *
- * In O1, 21 fields work and 28 are disabled with "Chưa hỗ trợ" and never sent: the three order-history dates
- * until O2 (Ngày xác nhận, Ngày đóng gói, Ngày gửi hàng), Mã vận đơn and Hãng vận chuyển until O3, and 23
- * that have no data. A disabled field has no query parameter at all (the query builder has no key for it),
+ * Since O2, 24 fields work (the three order-history dates joined) and 25 are disabled with "Chưa hỗ trợ" and
+ * never sent: Mã vận đơn and Hãng vận chuyển until O3, and 23 that have no data. A disabled field has no query parameter at all (the query builder has no key for it),
  * so nothing it holds could reach a request. The backend owns which keys can be marked (ADR-036 D-2); this
  * list only decides what is drawn, and a test holds both key lists as literals copied from the contract.
  */
@@ -37,7 +36,12 @@ export type ChoiceParam = "customerType" | "characteristic" | "paymentMethod" | 
 
 export type WorkingControl =
   /** Two dates under one label; `error` names the message of the range. */
-  | { kind: "dateRange"; from: "from" | "completedFrom"; to: "to" | "completedTo"; error: "range" | "completedRange" }
+  | {
+      kind: "dateRange";
+      from: "from" | "confirmedFrom" | "packedFrom" | "shippedFrom" | "completedFrom";
+      to: "to" | "confirmedTo" | "packedTo" | "shippedTo" | "completedTo";
+      error: "range" | "confirmedRange" | "packedRange" | "shippedRange" | "completedRange";
+    }
   /** Whole numbers from 0, either end alone; `hint` is the line the help icon shows. */
   | {
       kind: "numberRange";
@@ -60,7 +64,7 @@ export type WorkingControl =
   | { kind: "customerTag" };
 
 /** How a disabled field is drawn: `amount` is Tổng thu hộ (comparison select and amount), `greyed` is ID từ API. */
-export type DisabledControl = "text" | "select" | "dateRange" | "amount" | "greyed";
+export type DisabledControl = "text" | "select" | "amount" | "greyed";
 
 interface FieldBase {
   /** The key of orders-api.md "Field keys". */
@@ -186,9 +190,9 @@ export const ORDER_FILTER_FIELDS: readonly OrderFilterField[] = [
   off(4, "city", "Thành phố", "select"),
   off(4, "apiId", "ID từ API", "greyed"),
   off(4, "kind", "Loại", "select"),
-  off(4, "confirmedDate", "Ngày xác nhận", "dateRange"),
-  off(4, "packedDate", "Ngày đóng gói", "dateRange"),
-  off(4, "shippedDate", "Ngày gửi hàng", "dateRange"),
+  on(4, "confirmedDate", "Ngày xác nhận", { kind: "dateRange", from: "confirmedFrom", to: "confirmedTo", error: "confirmedRange" }),
+  on(4, "packedDate", "Ngày đóng gói", { kind: "dateRange", from: "packedFrom", to: "packedTo", error: "packedRange" }),
+  on(4, "shippedDate", "Ngày gửi hàng", { kind: "dateRange", from: "shippedFrom", to: "shippedTo", error: "shippedRange" }),
   on(4, "completedDate", "Ngày giao hàng", { kind: "dateRange", from: "completedFrom", to: "completedTo", error: "completedRange" }),
   off(4, "handoverStatus", "Trạng thái bàn giao", "select"),
   off(4, "purchaseOrderNumber", "ID đơn hàng mua"),
@@ -208,6 +212,9 @@ export function fieldOfKey(key: string): OrderFilterField | undefined {
 export const ERROR_FIELD: Record<keyof OrderDrawerErrors, string> = {
   number: "number",
   range: "createdDate",
+  confirmedRange: "confirmedDate",
+  packedRange: "packedDate",
+  shippedRange: "shippedDate",
   completedRange: "completedDate",
   totalQuantity: "totalQuantity",
   lineQuantity: "lineQuantity",

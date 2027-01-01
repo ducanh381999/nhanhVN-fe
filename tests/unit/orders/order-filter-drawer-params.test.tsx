@@ -47,7 +47,7 @@ interface FieldCase {
   sent: Record<string, string>;
 }
 
-/** One case for each of the 21 working fields: what is filled, and the parameters that must follow. */
+/** One case for each of the 24 working fields: what is filled, and the parameters that must follow. */
 const CASES: FieldCase[] = [
   {
     key: "createdDate",
@@ -91,6 +91,30 @@ const CASES: FieldCase[] = [
   { key: "note", fill: (d) => fillIn(d, "Ghi chú", "gói quà"), sent: { note: "gói quà" } },
   { key: "product", fill: (d) => fillIn(d, "Sản phẩm", "valentino"), sent: { product: "valentino" } },
   {
+    key: "confirmedDate",
+    fill: (d) => {
+      fillIn(d, "Ngày xác nhận: từ ngày", "2026-12-28");
+      fillIn(d, "Ngày xác nhận: đến ngày", "2026-12-28");
+    },
+    sent: { confirmedFrom: "2026-12-28", confirmedTo: "2026-12-28" },
+  },
+  {
+    key: "packedDate",
+    fill: (d) => {
+      fillIn(d, "Ngày đóng gói: từ ngày", "2026-12-29");
+      fillIn(d, "Ngày đóng gói: đến ngày", "2026-12-29");
+    },
+    sent: { packedFrom: "2026-12-29", packedTo: "2026-12-29" },
+  },
+  {
+    key: "shippedDate",
+    fill: (d) => {
+      fillIn(d, "Ngày gửi hàng: từ ngày", "2026-12-30");
+      fillIn(d, "Ngày gửi hàng: đến ngày", "2026-12-30");
+    },
+    sent: { shippedFrom: "2026-12-30", shippedTo: "2026-12-30" },
+  },
+  {
     key: "completedDate",
     fill: (d) => {
       fillIn(d, "Ngày giao hàng: từ ngày", "2026-11-05");
@@ -101,7 +125,7 @@ const CASES: FieldCase[] = [
 ];
 
 describe("what each working field sends (AC-023-32..42)", () => {
-  it("has one case for each of the 21 working fields, in the order of the contract", () => {
+  it("has one case for each of the 24 working fields, in the order of the contract", () => {
     expect(CASES.map((c) => c.key)).toEqual(WORKING_KEYS);
   });
 
@@ -123,7 +147,7 @@ describe("what each working field sends (AC-023-32..42)", () => {
     await expectSent({ stockIssued: "true" });
   });
 
-  it("sends the 29 parameters of EP-025 together, with the tab group (AC-023-29)", async () => {
+  it("sends the 35 parameters of EP-025 together, with the tab group (AC-023-29)", async () => {
     renderScreen();
     await loaded();
     await userEvent.click(screen.getByRole("tab", { name: "Đang chuyển" }));
@@ -143,6 +167,12 @@ describe("what each working field sends (AC-023-32..42)", () => {
       status: "68",
       customer: "linh",
       product: "valentino",
+      confirmedFrom: "2026-12-28",
+      confirmedTo: "2026-12-28",
+      packedFrom: "2026-12-29",
+      packedTo: "2026-12-29",
+      shippedFrom: "2026-12-30",
+      shippedTo: "2026-12-30",
       completedFrom: "2026-11-05",
       completedTo: "2026-11-20",
       channelId: WHOLESALE_CHANNEL_ID,
@@ -163,7 +193,7 @@ describe("what each working field sends (AC-023-32..42)", () => {
       note: "gói quà",
     };
     await waitFor(() => expect(sent()).toEqual(everything));
-    expect(Object.keys(sent())).toHaveLength(29);
+    expect(Object.keys(sent())).toHaveLength(35);
   });
 
   it("trims the text and drops the spaces around a quantity", async () => {
@@ -280,6 +310,9 @@ describe("a wrong range (AC-023-31)", () => {
   const RANGES = [
     { name: "Số lượng SP", key: "totalQuantity", from: ["Số lượng SP: từ", "5"], to: ["Số lượng SP: đến", "2"], fixed: "7", message: "Từ không được lớn hơn Đến." },
     { name: "Số lượng 1 SP", key: "lineQuantity", from: ["Số lượng 1 SP: từ", "9"], to: ["Số lượng 1 SP: đến", "3"], fixed: "9", message: "Từ không được lớn hơn Đến." },
+    { name: "Ngày xác nhận", key: "confirmedDate", from: ["Ngày xác nhận: từ ngày", "2026-12-20"], to: ["Ngày xác nhận: đến ngày", "2026-12-10"], fixed: "2026-12-25", message: "Ngày bắt đầu không được sau ngày kết thúc." },
+    { name: "Ngày đóng gói", key: "packedDate", from: ["Ngày đóng gói: từ ngày", "2026-12-20"], to: ["Ngày đóng gói: đến ngày", "2026-12-10"], fixed: "2026-12-25", message: "Ngày bắt đầu không được sau ngày kết thúc." },
+    { name: "Ngày gửi hàng", key: "shippedDate", from: ["Ngày gửi hàng: từ ngày", "2026-12-20"], to: ["Ngày gửi hàng: đến ngày", "2026-12-10"], fixed: "2026-12-25", message: "Ngày bắt đầu không được sau ngày kết thúc." },
     { name: "Ngày giao hàng", key: "completedDate", from: ["Ngày giao hàng: từ ngày", "2026-12-20"], to: ["Ngày giao hàng: đến ngày", "2026-12-10"], fixed: "2026-12-25", message: "Ngày bắt đầu không được sau ngày kết thúc." },
     { name: "Ngày tạo", key: "createdDate", from: ["Ngày tạo: từ ngày", "2026-12-31"], to: ["Ngày tạo: đến ngày", "2026-12-30"], fixed: "2026-12-31", message: "Ngày bắt đầu không được sau ngày kết thúc." },
   ] as const;

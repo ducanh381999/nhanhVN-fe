@@ -46,12 +46,12 @@ export const COLUMN_KEYS: string[][] = [
   ["product", "carrier", "imei", "city", "apiId", "kind", "confirmedDate", "packedDate", "shippedDate", "completedDate", "handoverStatus", "purchaseOrderNumber"],
 ];
 
-/** Orders contract, "Field keys": the 21 working keys. */
+/** Orders contract, "Field keys": the 24 working keys. */
 export const WORKING_KEYS = [
   "createdDate", "customer", "totalQuantity", "lineQuantity", "createdByName", "salespersonName", "companyName", "taxCode",
   "depot", "customerType", "characteristic", "category", "paymentMethod",
   "status", "number", "salesChannel", "customerTag", "stockIssued", "note",
-  "product", "completedDate",
+  "product", "confirmedDate", "packedDate", "shippedDate", "completedDate",
 ];
 
 export const DISABLED_KEYS = COLUMN_KEYS.flat().filter((key) => !WORKING_KEYS.includes(key));

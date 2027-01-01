@@ -1,6 +1,7 @@
 /**
  * Order API calls: EP-025 (orders contract v1, OpenAPI 1.13.0), EP-027 and EP-028 (products contract,
- * built by T-363), and the favorite filters EP-064..EP-066 (orders contract v1, OpenAPI 1.14.0).
+ * built by T-363), the favorite filters EP-064..EP-066 (orders contract v1, OpenAPI 1.14.0) and the
+ * status change EP-067 (orders contract v2, OpenAPI 1.15.0).
  */
 import type { ApiClient } from "@/lib/api/client";
 import { buildQuery } from "@/lib/api/query";
@@ -8,9 +9,26 @@ import type {
   OrderFilterFavorites,
   OrderListPage,
   OrderListQuery,
+  OrderStatusChangeRequest,
+  OrderStatusChangeResult,
   OrderStatusListResponse,
   SalesChannelListResponse,
 } from "./types";
+
+/**
+ * EP-067: move one order to another status and its stock with it. A retry of the same attempt sends the
+ * same `requestId`, and then nothing changes twice.
+ */
+export function changeOrderStatus(
+  client: ApiClient,
+  orderId: string,
+  body: OrderStatusChangeRequest,
+): Promise<OrderStatusChangeResult> {
+  return client.request<OrderStatusChangeResult>(`/api/v1/orders/${encodeURIComponent(orderId)}/status-changes`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
 
 /**
  * EP-025: one page of the orders of every channel, with the counts of the tab badges.
