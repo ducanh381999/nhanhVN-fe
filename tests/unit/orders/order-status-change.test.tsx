@@ -181,6 +181,44 @@ describe("the confirmation (AC-023-81)", () => {
   });
 });
 
+describe("focus after the dialog while the menu is still closing (AC-023-77)", () => {
+  /**
+   * In a browser the menu stays mounted for its exit animation, so the chosen item is still in the page
+   * when the dialog opens and closes. jsdom runs no animation: naming one makes Radix wait for its end.
+   */
+  function keepClosingMenuMounted() {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const styles = real(element, pseudo);
+      if (element.getAttribute("role") !== "menu") return styles;
+      return new Proxy(styles, {
+        get(target, property) {
+          if (property === "animationName") {
+            return element.getAttribute("data-state") === "closed" ? "menu-out" : "menu-in";
+          }
+          const value: unknown = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+  }
+
+  it.each([
+    ["a plain status", PACK, "Escape"],
+    ["a plain status", PACK, "Huỷ"],
+    ["Đổi kho hàng", OTHER_STORE, "Escape"],
+    ["Đổi kho hàng", OTHER_STORE, "Huỷ"],
+  ])("returns to the chevron of the row: %s closed with %s", async (_name, target, way) => {
+    keepClosingMenuMounted();
+    await openFor(target);
+    expect(document.querySelector('[role="menu"]'), "the menu is still closing").not.toBeNull();
+    if (way === "Escape") await userEvent.keyboard("{Escape}");
+    else await press(way);
+    await noDialog();
+    await waitFor(() => expect(chevron()).toHaveFocus());
+  });
+});
+
 describe("a successful change (AC-023-82, AC-023-105)", () => {
   it("sends the seen and the target status, closes, and loads the same page with the same filters, tab and sort", async () => {
     list(confirmed([PACK]));

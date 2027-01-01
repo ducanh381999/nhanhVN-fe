@@ -184,6 +184,26 @@ test.describe("order status change with stubbed data (T-373)", () => {
     expect(stub.changes).toEqual([]);
   });
 
+  for (const name of ["Đang đóng gói", "Đổi kho hàng"]) {
+    for (const way of ["Escape", "Huỷ"]) {
+      test(`returns the focus to the chevron when "${name}" is closed with ${way} (AC-023-77)`, async ({ page }) => {
+        await openList(page);
+        const chevron = page.getByRole("button", { name: CHEVRON, exact: true });
+        await chevron.click();
+        await page.getByRole("menuitem", { name }).click();
+        const dialog = page.getByRole("dialog", { name: DIALOG, exact: true });
+        await expect(dialog).toBeVisible();
+        if (way === "Escape") await page.keyboard.press("Escape");
+        else await dialog.getByRole("button", { name: way, exact: true }).click();
+        await expect(dialog).toBeHidden();
+        // After the menu has finished closing too: the focus must still be on the chevron then.
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await expect(chevron).toBeFocused();
+        expect(stub.changes).toEqual([]);
+      });
+    }
+  }
+
   test("changes the store after one is chosen, and reloads the row and the badges (AC-023-14, -82, -97)", async ({ page }) => {
     await openList(page);
     await page.getByRole("button", { name: CHEVRON, exact: true }).click();

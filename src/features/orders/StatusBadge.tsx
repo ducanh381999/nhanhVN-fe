@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Menu, MenuItem } from "@/components/ui/menu";
@@ -59,7 +59,17 @@ const CHEVRON_CLASS =
  * (BR-124, AC-023-78). With no next status the chevron is a disabled button (AC-023-79).
  */
 export function StatusBadge({ status, name, orderNumber, nextStatuses, onSelect }: StatusBadgeProps) {
+  const chevronRef = useRef<HTMLButtonElement>(null);
   const label = `Đổi trạng thái đơn hàng ${String(orderNumber)}`;
+
+  /**
+   * The chevron takes the focus before the dialog opens, so the dialog records it as the control to return
+   * to. Left on the chosen item, it would record an element that is removed when the menu finishes closing.
+   */
+  function select(next: OrderNextStatus) {
+    chevronRef.current?.focus();
+    onSelect(next);
+  }
   const icon = <ChevronDown aria-hidden="true" strokeWidth={1.5} className="size-3.5" />;
   return (
     <Badge variant={statusVariant(status)}>
@@ -72,13 +82,13 @@ export function StatusBadge({ status, name, orderNumber, nextStatuses, onSelect 
         <Menu
           panelClassName="w-48"
           trigger={(props) => (
-            <button {...props} aria-label={label} className={`${CHEVRON_CLASS} cursor-pointer`}>
+            <button {...props} ref={chevronRef} aria-label={label} className={`${CHEVRON_CLASS} cursor-pointer`}>
               {icon}
             </button>
           )}
         >
           {nextStatuses.map((next) => (
-            <MenuItem key={String(next.status)} onClick={() => onSelect(next)}>
+            <MenuItem key={String(next.status)} onClick={() => select(next)}>
               {next.statusName}
             </MenuItem>
           ))}
