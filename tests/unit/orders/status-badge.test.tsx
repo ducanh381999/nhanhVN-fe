@@ -79,7 +79,10 @@ describe("StatusBadge", () => {
     chevron.focus();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByRole("menuitem", { name: "Chờ xác nhận" })).toHaveFocus());
-    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await userEvent.keyboard("{ArrowDown}");
+    // The menu moves the focus on a timer after the key.
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Đang xác nhận" })).toHaveFocus());
+    await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith(FROM_NEW[1]);
   });
 

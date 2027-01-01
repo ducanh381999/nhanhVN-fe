@@ -172,6 +172,8 @@ test.describe("order status change with stubbed data (T-373)", () => {
     await expect(page.getByRole("menuitem")).toHaveText(["Đang đóng gói", "Hết hàng", "Đổi kho hàng", "Khách hủy"]);
     await expect(page.getByRole("menuitem", { name: "Đang đóng gói" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    // The menu moves the focus on a timer after the key: Enter before it arrives would press the first item.
+    await expect(page.getByRole("menuitem", { name: "Hết hàng" })).toBeFocused();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: DIALOG, exact: true });
     await expect(dialog).toContainText('Chuyển đơn hàng 2614 sang trạng thái "Hết hàng"?');
