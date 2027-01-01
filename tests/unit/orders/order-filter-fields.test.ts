@@ -24,12 +24,12 @@ const COLUMN_KEYS: Record<FilterColumn, string[]> = {
   4: ["product", "carrier", "imei", "city", "apiId", "kind", "confirmedDate", "packedDate", "shippedDate", "completedDate", "handoverStatus", "purchaseOrderNumber"],
 };
 
-/** Orders contract, "Field keys": the 21 bold keys, markable and working in O1, in column order. */
+/** Orders contract, "Field keys": the 24 bold keys, markable and working, in column order. */
 const WORKING_KEYS = [
   "createdDate", "customer", "totalQuantity", "lineQuantity", "createdByName", "salespersonName", "companyName", "taxCode",
   "depot", "customerType", "characteristic", "category", "paymentMethod",
   "status", "number", "salesChannel", "customerTag", "stockIssued", "note",
-  "product", "completedDate",
+  "product", "confirmedDate", "packedDate", "shippedDate", "completedDate",
 ];
 
 /** RT-3 and drawer image A: the labels in the order of each column. */
@@ -40,13 +40,13 @@ const COLUMN_LABELS: Record<FilterColumn, string[]> = {
   4: ["Sản phẩm", "Hãng vận chuyển", "IMEI", "Thành phố", "ID từ API", "Loại", "Ngày xác nhận", "Ngày đóng gói", "Ngày gửi hàng", "Ngày giao hàng", "Trạng thái bàn giao", "ID đơn hàng mua"],
 };
 
-/** EP-025 query parameters of the 21 working fields (orders contract, EP-025 table). */
+/** EP-025 query parameters of the 24 working fields (orders contract, EP-025 table). */
 const WORKING_PARAMS = [
   "from", "to", "customer", "totalQuantityFrom", "totalQuantityTo", "lineQuantityFrom", "lineQuantityTo",
   "createdByName", "salespersonName", "companyName", "taxCode",
   "depotId", "customerType", "characteristic", "categoryId", "paymentMethod",
   "status", "number", "channelId", "customerTag", "stockIssued", "note",
-  "product", "completedFrom", "completedTo",
+  "product", "confirmedFrom", "confirmedTo", "packedFrom", "packedTo", "shippedFrom", "shippedTo", "completedFrom", "completedTo",
 ];
 
 const working = (): WorkingField[] => ORDER_FILTER_FIELDS.filter((f): f is WorkingField => f.support === "working");
@@ -105,20 +105,20 @@ describe("the 49 fields in four columns (AC-023-27)", () => {
   });
 });
 
-describe("21 working fields and 28 disabled (AC-023-28)", () => {
-  it("has the 21 working keys of the contract, in order", () => {
+describe("24 working fields and 25 disabled (AC-023-28, AC-023-43)", () => {
+  it("has the 24 working keys of the contract, in order", () => {
     expect(working().map((f) => f.key)).toEqual(WORKING_KEYS);
-    expect(working()).toHaveLength(21);
+    expect(working()).toHaveLength(24);
   });
 
-  it("has 28 disabled fields: every key that is not working", () => {
-    expect(disabled()).toHaveLength(28);
+  it("has 25 disabled fields: every key that is not working", () => {
+    expect(disabled()).toHaveLength(25);
     const expected = Object.values(COLUMN_KEYS).flat().filter((k) => !WORKING_KEYS.includes(k));
     expect(disabled().map((f) => f.key)).toEqual(expected);
   });
 
-  it.each([["confirmedDate"], ["packedDate"], ["shippedDate"], ["trackingCode"], ["carrier"]])(
-    "%s, a field of a later phase, is disabled in O1",
+  it.each([["trackingCode"], ["carrier"]])(
+    "%s, a field of a later phase, is disabled",
     (key) => {
       expect(fieldOfKey(key)?.support).toBe("disabled");
     },
@@ -129,10 +129,12 @@ describe("21 working fields and 28 disabled (AC-023-28)", () => {
     expect(fieldOfKey("codAmount")).toMatchObject({ label: "Tổng thu hộ", support: "disabled", control: "amount" });
   });
 
-  it("draws the three dates of O2 as disabled date ranges", () => {
-    for (const key of ["confirmedDate", "packedDate", "shippedDate"]) {
-      expect(fieldOfKey(key)).toMatchObject({ support: "disabled", control: "dateRange" });
-    }
+  it.each([
+    ["confirmedDate", "confirmedFrom", "confirmedTo"],
+    ["packedDate", "packedFrom", "packedTo"],
+    ["shippedDate", "shippedFrom", "shippedTo"],
+  ])("draws %s, a date of O2, as a working range of %s and %s", (key, from, to) => {
+    expect(fieldOfKey(key)).toMatchObject({ support: "working", control: { kind: "dateRange", from, to } });
   });
 
   it("gives the working fields exactly the query parameters of EP-025 and no other", () => {
@@ -218,7 +220,16 @@ describe("ERROR_FIELD", () => {
     for (const [message, key] of Object.entries(ERROR_FIELD)) {
       expect(keys.has(key), `${message} -> ${key}`).toBe(true);
     }
-    expect(Object.keys(ERROR_FIELD).sort()).toEqual(["completedRange", "lineQuantity", "number", "range", "totalQuantity"]);
+    expect(Object.keys(ERROR_FIELD).sort()).toEqual([
+      "completedRange",
+      "confirmedRange",
+      "lineQuantity",
+      "number",
+      "packedRange",
+      "range",
+      "shippedRange",
+      "totalQuantity",
+    ]);
   });
 
   it("points a range message at the field that draws that range", () => {

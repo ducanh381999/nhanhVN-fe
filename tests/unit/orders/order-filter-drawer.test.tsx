@@ -106,10 +106,10 @@ describe("the 49 fields (AC-023-27, AC-023-28)", () => {
     expect(shownKeys(dialog)).toHaveLength(49);
   });
 
-  it("has 21 working fields with an enabled control, and 28 disabled fields with only disabled controls", async () => {
+  it("has 24 working fields with an enabled control, and 25 disabled fields with only disabled controls", async () => {
     const dialog = await setup();
-    expect(WORKING_KEYS).toHaveLength(21);
-    expect(DISABLED_KEYS).toHaveLength(28);
+    expect(WORKING_KEYS).toHaveLength(24);
+    expect(DISABLED_KEYS).toHaveLength(25);
     const controls = (key: string) => Array.from(row(dialog, key).querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select"));
     for (const key of WORKING_KEYS) {
       expect(controls(key).some((c) => !c.disabled), key).toBe(true);
@@ -122,18 +122,18 @@ describe("the 49 fields (AC-023-27, AC-023-28)", () => {
       }
       expect(within(row(dialog, key)).getByText("Chưa hỗ trợ"), key).toBeInTheDocument();
     }
-    expect(within(dialog).getAllByText("Chưa hỗ trợ")).toHaveLength(28);
+    expect(within(dialog).getAllByText("Chưa hỗ trợ")).toHaveLength(25);
   });
 
-  it("shows ID từ API greyed, Tổng thu hộ with its comparison select and the order-history dates as two disabled dates", async () => {
+  it("shows ID từ API greyed, Tổng thu hộ with its comparison select and the order-history dates as two working dates", async () => {
     const dialog = await setup();
     expect(field(dialog, "ID từ API")).toBeDisabled();
     expect(field(dialog, "ID từ API")).toHaveAttribute("data-greyed");
     expect(field(dialog, "Tổng thu hộ: so sánh")).toBeDisabled();
     expect(field(dialog, "Tổng thu hộ: số tiền")).toBeDisabled();
     for (const label of ["Ngày xác nhận", "Ngày đóng gói", "Ngày gửi hàng"]) {
-      expect(field(dialog, `${label}: từ ngày`)).toBeDisabled();
-      expect(field(dialog, `${label}: đến ngày`)).toBeDisabled();
+      expect(field(dialog, `${label}: từ ngày`)).toBeEnabled();
+      expect(field(dialog, `${label}: đến ngày`)).toBeEnabled();
     }
     expect(field(dialog, "Hãng vận chuyển")).toBeDisabled();
     expect(field(dialog, "Mã vận đơn")).toBeDisabled();

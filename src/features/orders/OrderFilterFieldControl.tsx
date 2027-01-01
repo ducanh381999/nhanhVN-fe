@@ -76,10 +76,9 @@ interface DateRangeInputsProps {
   label: string;
   from: string;
   to: string;
-  onFrom?: (value: string) => void;
-  onTo?: (value: string) => void;
+  onFrom: (value: string) => void;
+  onTo: (value: string) => void;
   error?: string;
-  disabled?: boolean;
 }
 
 /**
@@ -87,15 +86,12 @@ interface DateRangeInputsProps {
  * fixed-width inputs of `DateRangeField`, which also lives in a folder this module does not edit.
  * The names are the ones of the quick bar ("Ngày tạo: từ ngày").
  */
-function DateRangeInputs({ id, label, from, to, onFrom, onTo, error, disabled = false }: DateRangeInputsProps) {
+function DateRangeInputs({ id, label, from, to, onFrom, onTo, error }: DateRangeInputsProps) {
   const errorId = `${id}-error`;
-  const noteId = `${id}-note`;
   const common = {
     type: "date" as const,
-    disabled,
-    title: disabled ? UNSUPPORTED : undefined,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": describedBy(error && errorId, disabled && noteId),
+    "aria-describedby": describedBy(error && errorId),
     className: inputClasses("md", "min-w-0 flex-1"),
   };
   return (
@@ -106,13 +102,13 @@ function DateRangeInputs({ id, label, from, to, onFrom, onTo, error, disabled = 
           <span aria-hidden="true" className="w-8 shrink-0 text-sm text-text-3">
             Từ
           </span>
-          <input {...common} aria-label={`${label}: từ ngày`} value={from} readOnly={disabled} onChange={(e) => onFrom?.(e.target.value)} />
+          <input {...common} aria-label={`${label}: từ ngày`} value={from} onChange={(e) => onFrom(e.target.value)} />
         </div>
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="w-8 shrink-0 text-sm text-text-3">
             Đến
           </span>
-          <input {...common} aria-label={`${label}: đến ngày`} value={to} readOnly={disabled} onChange={(e) => onTo?.(e.target.value)} />
+          <input {...common} aria-label={`${label}: đến ngày`} value={to} onChange={(e) => onTo(e.target.value)} />
         </div>
       </div>
       {error && (
@@ -120,7 +116,6 @@ function DateRangeInputs({ id, label, from, to, onFrom, onTo, error, disabled = 
           {error}
         </p>
       )}
-      {disabled && <UnsupportedNote id={noteId} />}
     </fieldset>
   );
 }
@@ -180,8 +175,6 @@ function NumberRange({ id, label, hint, from, to, onFrom, onTo, error }: NumberR
 function DisabledField({ field, id }: { field: DisabledFieldDef; id: string }) {
   const noteId = `${id}-note`;
   switch (field.control) {
-    case "dateRange":
-      return <DateRangeInputs id={id} label={field.label} from="" to="" disabled />;
     case "amount":
       // Tổng thu hộ: a comparison select and an amount (drawer image A).
       return (

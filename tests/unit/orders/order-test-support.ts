@@ -86,6 +86,8 @@ export function makeOrder(number: number, extra: Partial<OrderListItem> = {}): O
         allocatedDiscountAmount: 0,
       },
     ],
+    // The row of RT-2 for 60; `extra` gives the entries of another status.
+    nextStatuses: [{ status: 63, statusName: "Khách hủy", stockEffect: "restore" }],
     ...extra,
   };
 }

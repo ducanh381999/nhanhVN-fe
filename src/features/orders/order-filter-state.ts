@@ -66,12 +66,18 @@ export function parseOrderLink(params: Record<string, string | string[] | undefi
 }
 
 /**
- * The parameters of the 15 drawer-only fields (18 keys: Ngày giao hàng and the two quantity fields
- * are ranges), kept in the shape of the query. The quick bar edits none of them. The drawer (T-367)
- * writes them; "Lọc" of the quick bar leaves them as they are. Only fields that work in O1 have a
+ * The parameters of the 18 drawer-only fields (24 keys: the four order-history dates and the two quantity
+ * fields are ranges), kept in the shape of the query. The quick bar edits none of them. The drawer (T-367)
+ * writes them; "Lọc" of the quick bar leaves them as they are. Only fields that work have a
  * key here (RT-3), so nothing from a disabled field can reach the query.
  */
 export const DRAWER_FILTER_KEYS = [
+  "confirmedFrom",
+  "confirmedTo",
+  "packedFrom",
+  "packedTo",
+  "shippedFrom",
+  "shippedTo",
   "completedFrom",
   "completedTo",
   "channelId",
@@ -202,13 +208,19 @@ export const PAYMENT_METHODS = ["cash", "bankTransfer", "card", "other"] as cons
 export type OrderDrawerOnlyValues = Record<DrawerFilterKey, string>;
 
 /**
- * The drawer's draft: the quick values (with the store, still a draft until "Lọc") and the text of the 18
+ * The drawer's draft: the quick values (with the store, still a draft until "Lọc") and the text of the 24
  * drawer-only keys. Quantities are text so a half-typed or wrong value can be shown and refused; a
  * `stockIssued` value is "true", "false" or "".
  */
 export type OrderDrawerDraft = OrderQuickValues & OrderDrawerOnlyValues;
 
 export interface OrderDrawerErrors extends OrderQuickErrors {
+  /** Ngày xác nhận. */
+  confirmedRange?: string;
+  /** Ngày đóng gói. */
+  packedRange?: string;
+  /** Ngày gửi hàng. */
+  shippedRange?: string;
   /** Ngày giao hàng. */
   completedRange?: string;
   /** Số lượng SP. */
@@ -218,6 +230,13 @@ export interface OrderDrawerErrors extends OrderQuickErrors {
 }
 
 const QUANTITY_KEYS = ["totalQuantityFrom", "totalQuantityTo", "lineQuantityFrom", "lineQuantityTo"] as const;
+/** The optional date ranges of the order history (BR-149): the two ends and the message of each. */
+const HISTORY_RANGES = [
+  ["confirmedFrom", "confirmedTo", "confirmedRange"],
+  ["packedFrom", "packedTo", "packedRange"],
+  ["shippedFrom", "shippedTo", "shippedRange"],
+  ["completedFrom", "completedTo", "completedRange"],
+] as const;
 /** Limits of the typed drawer-only text (EP-025: createdByName, salespersonName, note 100; companyName 200; taxCode 20). */
 const DRAWER_TEXT_LIMITS = { createdByName: 100, salespersonName: 100, companyName: 200, taxCode: 20, note: 100 } as const;
 const QUANTITY_FORMAT_MESSAGE = "Chỉ nhập số nguyên từ 0 đến 999.999.999.";
@@ -255,7 +274,7 @@ function quantityError(from: string, to: string): string | undefined {
   return undefined;
 }
 
-/** Ngày giao hàng: either end may stay blank; both given must be in order and within the limit. */
+/** An order-history date range: either end may stay blank; both given must be in order and within the limit. */
 function optionalRangeError(from: string, to: string): string | undefined {
   if ((from !== "" && !ISO_DATE.test(from)) || (to !== "" && !ISO_DATE.test(to))) return DATE_FORMAT_MESSAGE;
   if (from === "" || to === "") return undefined;
@@ -266,13 +285,15 @@ function optionalRangeError(from: string, to: string): string | undefined {
 
 /**
  * What "Lọc" refuses (BR-116, AC-023-31): the quick-bar checks (ID, Ngày tạo), a quantity that is not a
- * whole number from 0, a quantity range with Từ after Đến, and a wrong Ngày giao hàng range. Call it on a
+ * whole number from 0, a quantity range with Từ after Đến, and a wrong order-history date range. Call it on a
  * normalized draft. The drawer stays open when any message comes back.
  */
 export function validateDrawerDraft(d: OrderDrawerDraft): OrderDrawerErrors {
   const errors: OrderDrawerErrors = validateQuickValues(d);
-  const completed = optionalRangeError(d.completedFrom, d.completedTo);
-  if (completed) errors.completedRange = completed;
+  for (const [from, to, key] of HISTORY_RANGES) {
+    const found = optionalRangeError(d[from], d[to]);
+    if (found) errors[key] = found;
+  }
   const total = quantityError(d.totalQuantityFrom, d.totalQuantityTo);
   if (total) errors.totalQuantity = total;
   const line = quantityError(d.lineQuantityFrom, d.lineQuantityTo);
@@ -287,12 +308,14 @@ function enumValue<T extends string>(allowed: readonly T[], value: string): T | 
 /**
  * "Lọc" of the drawer: a checked draft becomes the applied state and the store value to hand over. A blank
  * value gives no key. An enumerated value that is not one of its list is dropped, so nothing outside the
- * contract's values can be sent. Only the 21 working fields have a key here (RT-3).
+ * contract's values can be sent. Only the 24 working fields have a key here (RT-3).
  */
 export function filtersFromDraft(d: OrderDrawerDraft): { filters: OrderFilterState; depotId: string | null } {
   const drawer: OrderDrawerFilters = {};
-  if (d.completedFrom) drawer.completedFrom = d.completedFrom;
-  if (d.completedTo) drawer.completedTo = d.completedTo;
+  for (const [from, to] of HISTORY_RANGES) {
+    if (d[from]) drawer[from] = d[from];
+    if (d[to]) drawer[to] = d[to];
+  }
   if (d.channelId) drawer.channelId = d.channelId;
   if (d.categoryId) drawer.categoryId = d.categoryId;
   if (d.customerTag) drawer.customerTag = d.customerTag;

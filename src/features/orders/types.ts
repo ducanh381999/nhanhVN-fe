@@ -11,6 +11,20 @@ export type OrderListCustomer = components["schemas"]["OrderListCustomer"];
 export type OrderListPage = components["schemas"]["OrderListPage"];
 export type OrderTabCounts = components["schemas"]["OrderTabCounts"];
 
+/** EP-067 (orders contract v2, OpenAPI 1.15.0). */
+export type OrderNextStatus = components["schemas"]["OrderNextStatus"];
+export type OrderStockEffect = OrderNextStatus["stockEffect"];
+export type OrderStatusChangeRequest = components["schemas"]["OrderStatusChangeRequest"];
+export type OrderStatusChangeResult = components["schemas"]["OrderStatusChangeResult"];
+
+/** One short product of the 422 `stockInsufficient` answer (as EP-058; not in the generated schema). */
+export interface OrderStockError {
+  productId: string;
+  productName: string;
+  requested: number | string;
+  available: number | string;
+}
+
 /** The seven groups of ADR-022: the four tabs and the three that only "Tất cả" lists. */
 export type OrderStatusGroup = OrderListItem["statusGroup"];
 

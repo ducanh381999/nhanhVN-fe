@@ -8,6 +8,9 @@
  * (T-367). The quick bar and the drawer edit one applied filter state (BR-116).
  * AC-023-1..13, 15..24, 25..54, 55..57, 72, 73, 77.
  *
+ * Phase O2: the status menu of a row opens `OrderStatusDialog`; after a change the same page is loaded
+ * again, with its badges and tags (AC-023-14, 82).
+ *
  * Nothing about the filters goes into the URL: a name or a phone typed in a filter must not reach the
  * address bar or the history.
  */
@@ -24,6 +27,7 @@ import { useApiResource } from "@/lib/api/use-api-resource";
 import { ChannelStrip } from "./ChannelStrip";
 import { OrderFilterDrawer } from "./OrderFilterDrawer";
 import { OrderQuickFilterBar, type OrderStatusCatalogue } from "./OrderQuickFilterBar";
+import { OrderStatusDialog } from "./OrderStatusDialog";
 import { OrderTable } from "./OrderTable";
 import { ORDER_TABS, OrderTabs, statusGroupOfTab, type OrderTabKey } from "./OrderTabs";
 import {
@@ -35,7 +39,14 @@ import {
   type OrderQuickValues,
 } from "./order-filter-state";
 import { listOrders, listOrderStatuses } from "./orders-api";
-import type { OrderListPage, OrderSort, OrderStatusListResponse, OrderTabCounts } from "./types";
+import type {
+  OrderListItem,
+  OrderListPage,
+  OrderNextStatus,
+  OrderSort,
+  OrderStatusListResponse,
+  OrderTabCounts,
+} from "./types";
 
 const UNSUPPORTED = "Chưa hỗ trợ";
 const TITLE = "Danh sách đơn hàng";
@@ -97,6 +108,8 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
   // Pressing "Lọc" again with the same values reloads the list.
   const [revision, setRevision] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The status change being confirmed. Held here, not in a row: a reload removes the rows.
+  const [change, setChange] = useState<{ order: OrderListItem; target: OrderNextStatus } | null>(null);
   // Back to page 1 when the store changes, whoever changed it (previous-value pattern, as in the retail list).
   const [prevDepotId, setPrevDepotId] = useState(depotId);
   if (depotId !== prevDepotId) {
@@ -125,6 +138,13 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
     setBadges(null);
   }
   const tabCounts = badges !== null && badges.depotId === depotId ? badges.counts : null;
+
+  // A status change can empty the last page (the order leaves the tab or the filter): go to the last page
+  // that has rows (the D17-4 pattern of the invoice list).
+  if (status === "success" && data && page > 1 && data.items.length === 0) {
+    const lastPage = Math.max(1, Math.ceil(toNumber(data.totalCount) / PAGE_SIZE));
+    if (lastPage < page) setPage(lastPage);
+  }
 
   function applyQuick(values: OrderQuickValues) {
     setDepotId(values.depotId);
@@ -261,8 +281,18 @@ function OrderListBody({ initialStatus }: { initialStatus?: number }) {
           onRetry={retry}
           sort={sort}
           onSortById={sortById}
+          onChangeStatus={(order, target) => setChange({ order, target })}
         />
       </div>
+
+      {change && (
+        <OrderStatusDialog
+          order={change.order}
+          target={change.target}
+          onReload={retry}
+          onClose={() => setChange(null)}
+        />
+      )}
 
       {drawerOpen && (
         <OrderFilterDrawer

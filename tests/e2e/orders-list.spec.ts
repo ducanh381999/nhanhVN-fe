@@ -81,6 +81,8 @@ function order(n: number): OrderListItem {
     paymentMethod: (["cash", "bankTransfer", "card", "other"] as const)[n % 4],
     note: n % 7 === 0 ? LONG_NOTE : null,
     lines,
+    // The four statuses with no exit have no entry; the menu itself is checked in orders-status.spec.ts.
+    nextStatuses: [63, 64, 58, 72].includes(Number(status.code)) ? [] : [{ status: 63, statusName: "Khách hủy", stockEffect: "none" }],
   };
 }
 
